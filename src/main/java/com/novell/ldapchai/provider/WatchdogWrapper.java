@@ -418,7 +418,7 @@ class WatchdogWrapper implements ChaiProviderImplementor
             return maxConnectionLifetime;
         }
 
-        private static Settings fromConfig( final ChaiConfiguration chaiConfiguration )
+        static Settings fromConfig( final ChaiConfiguration chaiConfiguration )
         {
             final int operationTimeout = Integer.parseInt( chaiConfiguration.getSetting( ChaiSetting.WATCHDOG_OPERATION_TIMEOUT ) );
             final int idleTimeout = Integer.parseInt( chaiConfiguration.getSetting( ChaiSetting.WATCHDOG_IDLE_TIMEOUT ) );
