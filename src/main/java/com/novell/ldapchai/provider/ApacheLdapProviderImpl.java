@@ -56,6 +56,7 @@ import org.apache.directory.api.ldap.model.message.ResultCodeEnum;
 import org.apache.directory.api.ldap.model.message.ResultResponse;
 import org.apache.directory.api.ldap.model.message.SearchRequest;
 import org.apache.directory.api.ldap.model.message.SearchRequestImpl;
+import org.apache.directory.api.ldap.model.name.Ava;
 import org.apache.directory.api.ldap.model.name.Dn;
 import org.apache.directory.api.ldap.model.name.Rdn;
 import org.apache.directory.ldap.client.api.LdapConnection;
@@ -278,22 +279,7 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
 
         try
         {
-            final AddRequest addRequest = new AddRequestImpl();
-            final Entry entry = new DefaultEntry();
-            entry.setDn( entryDN );
-            for ( final String baseObjectClass : baseObjectClasses )
-            {
-                entry.add( ChaiConstant.ATTR_LDAP_OBJECTCLASS, baseObjectClass );
-            }
-
-            for ( final Map.Entry<String, String> entryIter : stringAttributes.entrySet() )
-            {
-                final String name = entryIter.getKey();
-                final String value = entryIter.getValue();
-                entry.add( name, value );
-            }
-
-            final AddResponse response = connection.add( addRequest );
+            final AddResponse response = connection.add( makeAddRequest( entryDN, baseObjectClasses, stringAttributes ) );
             processResponse( response );
         }
         catch ( LdapException e )
@@ -353,20 +339,7 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
 
         try
         {
-            final ModifyRequest modifyRequest = new ModifyRequestImpl();
-            modifyRequest.setName( new Dn( entryDN ) );
-            if ( value == null )
-            {
-                final Modification modification = new DefaultModification( ModificationOperation.REMOVE_ATTRIBUTE, attributeName );
-                modifyRequest.addModification( modification );
-            }
-            else
-            {
-                final Modification modification = new DefaultModification();
-                modification.setOperation( ModificationOperation.REMOVE_ATTRIBUTE );
-                modification.setAttribute( new DefaultAttribute( attributeName, value ) );
-            }
-            final ModifyResponse response = connection.modify( modifyRequest );
+            final ModifyResponse response = connection.modify( makeDeleteValueRequest( entryDN, attributeName, value ) );
             processResponse( response );
         }
         catch ( LdapException e )
@@ -928,6 +901,64 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
     public boolean isConnected()
     {
         return connection != null && connection.isConnected();
+    }
+
+    static AddRequest makeAddRequest( final String entryDN, final Set<String> baseObjectClasses, final Map<String, String> stringAttributes )
+            throws LdapException
+    {
+        final Entry entry = new DefaultEntry();
+        entry.setDn( entryDN );
+        for ( final String baseObjectClass : baseObjectClasses )
+        {
+            entry.add( ChaiConstant.ATTR_LDAP_OBJECTCLASS, baseObjectClass );
+        }
+
+        for ( final Map.Entry<String, String> entryIter : stringAttributes.entrySet() )
+        {
+            entry.add( entryIter.getKey(), entryIter.getValue() );
+        }
+
+        // directories may reject an entry without its naming attributes, JNDI also adds these if they are missing.
+        for ( final Ava ava : entry.getDn().getRdn() )
+        {
+            final String value = ava.getValue().getString();
+            if ( !containsIgnoreCase( entry.get( ava.getType() ), value ) )
+            {
+                entry.add( ava.getType(), value );
+            }
+        }
+
+        final AddRequest addRequest = new AddRequestImpl();
+        addRequest.setEntry( entry );
+        return addRequest;
+    }
+
+    private static boolean containsIgnoreCase( final Attribute attribute, final String value )
+    {
+        if ( attribute != null )
+        {
+            for ( final Value loopValue : attribute )
+            {
+                if ( value.equalsIgnoreCase( loopValue.getString() ) )
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    static ModifyRequest makeDeleteValueRequest( final String entryDN, final String attributeName, final String value )
+            throws LdapException
+    {
+        final ModifyRequest modifyRequest = new ModifyRequestImpl();
+        modifyRequest.setName( new Dn( entryDN ) );
+
+        // a null value removes the entire attribute
+        modifyRequest.addModification( value == null
+                ? new DefaultModification( ModificationOperation.REMOVE_ATTRIBUTE, attributeName )
+                : new DefaultModification( ModificationOperation.REMOVE_ATTRIBUTE, attributeName, value ) );
+        return modifyRequest;
     }
 
     private static void processResponse( final ResultResponse response )
