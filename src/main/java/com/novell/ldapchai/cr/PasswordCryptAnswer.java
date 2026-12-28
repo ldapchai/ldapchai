@@ -30,6 +30,8 @@ import java.util.function.Supplier;
 
 class PasswordCryptAnswer implements Answer
 {
+    private static final int BCRYPT_SALT_LENGTH = 16;
+
     private static final Supplier<SecureRandom> SECURE_RANDOM_SUPPLIER = SecureRandom::new;
 
     private final String answerHash;
@@ -65,7 +67,8 @@ class PasswordCryptAnswer implements Answer
         switch ( formatType )
         {
             case BCRYPT:
-                final byte[] salt = new byte[saltChars];
+                // bcrypt always uses a 16 byte salt
+                final byte[] salt = new byte[BCRYPT_SALT_LENGTH];
                 SECURE_RANDOM_SUPPLIER.get().nextBytes( salt );
                 answerHash = OpenBSDBCrypt.generate( casedAnswer.toCharArray(), salt, iterations );
                 break;
