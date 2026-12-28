@@ -261,6 +261,35 @@ public abstract class AbstractChaiUser extends AbstractChaiEntry implements Chai
                 : connectError;
     }
 
+    /**
+     * Changes the password by removing the old value and adding the new value in one operation.  For use with directories that
+     * reject the operation if the old value is not correct.
+     *
+     * @param oldPassword old password value
+     * @param newPassword new password value
+     * @throws ChaiOperationException   if the old password is not correct, or the new password is rejected
+     * @throws ChaiUnavailableException if the directory server(s) are unavailable
+     */
+    protected final void replaceOldPassword( final String oldPassword, final String newPassword )
+            throws ChaiOperationException, ChaiUnavailableException
+    {
+        requireOldPassword( oldPassword );
+
+        try
+        {
+            replaceAttribute( ATTR_PASSWORD, oldPassword, newPassword );
+        }
+        catch ( ChaiOperationException e )
+        {
+            // the server reports that the value to be removed does not exist
+            if ( isLdapResult( e, 16, "noSuchAttribute" ) )
+            {
+                throw new ChaiPasswordPolicyException( e.getMessage(), ChaiError.PASSWORD_BADOLDPASSWORD );
+            }
+            throw ChaiPasswordPolicyException.forErrorMessage( e.getMessage(), e );
+        }
+    }
+
     private static boolean isCommunicationError( final ChaiException e )
     {
         // the provider factory wraps the original error, and does not always keep its error code

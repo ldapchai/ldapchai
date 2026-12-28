@@ -55,7 +55,7 @@ class ChangePasswordTest
     private final List<String> writes = new ArrayList<>();
 
     @ParameterizedTest
-    @EnumSource( value = DirectoryVendor.class, names = {"OPEN_LDAP", "DIRECTORY_SERVER_389", "APACHE_DS", "GENERIC"} )
+    @EnumSource( value = DirectoryVendor.class, names = {"OPEN_LDAP", "LLDAP", "DIRECTORY_SERVER_389", "FREEIPA", "APACHE_DS", "GENERIC"} )
     void missingOldPasswordRejected( final DirectoryVendor vendor )
             throws Exception
     {
@@ -67,18 +67,19 @@ class ChangePasswordTest
         Assertions.assertEquals( Collections.emptyList(), writes );
     }
 
-    @Test
-    void directoryServer389()
+    @ParameterizedTest
+    @EnumSource( value = DirectoryVendor.class, names = {"DIRECTORY_SERVER_389", "FREEIPA"} )
+    void removeOldAndAddNew( final DirectoryVendor vendor )
             throws Exception
     {
-        newUser( DirectoryVendor.DIRECTORY_SERVER_389, "ldap://localhost", null ).changePassword( OLD, NEW );
+        newUser( vendor, "ldap://localhost", null ).changePassword( OLD, NEW );
         Assertions.assertEquals( Collections.singletonList( "replace " + OLD + " " + NEW ), writes );
 
         for ( final String message : new String[] {"[LDAP: error code 16 - No Such Attribute]", "No Such Attribute", "NO_SUCH_ATTRIBUTE"} )
         {
-            assertError( ChaiError.PASSWORD_BADOLDPASSWORD, newUser( DirectoryVendor.DIRECTORY_SERVER_389, "ldap://localhost", message ), OLD );
+            assertError( ChaiError.PASSWORD_BADOLDPASSWORD, newUser( vendor, "ldap://localhost", message ), OLD );
         }
-        assertNotBadOldPassword( newUser( DirectoryVendor.DIRECTORY_SERVER_389, "ldap://localhost", "[LDAP: error code 19 - invalid password syntax]" ) );
+        assertNotBadOldPassword( newUser( vendor, "ldap://localhost", "[LDAP: error code 19 - invalid password syntax]" ) );
     }
 
     @Test
@@ -116,7 +117,7 @@ class ChangePasswordTest
     }
 
     @ParameterizedTest
-    @EnumSource( value = DirectoryVendor.class, names = {"APACHE_DS", "GENERIC"} )
+    @EnumSource( value = DirectoryVendor.class, names = {"LLDAP", "APACHE_DS", "GENERIC"} )
     void loginBeforeChange( final DirectoryVendor vendor )
             throws Exception
     {
@@ -130,7 +131,7 @@ class ChangePasswordTest
             Assertions.assertEquals( 0, second.binds );
 
             user.changePassword( OLD, NEW );
-            Assertions.assertEquals( Collections.singletonList( "write " + NEW ), writes );
+            Assertions.assertEquals( Collections.singletonList( vendor == DirectoryVendor.LLDAP ? "extended" : "write " + NEW ), writes );
             Assertions.assertEquals( 2, server.binds );
         }
     }

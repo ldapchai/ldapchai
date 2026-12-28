@@ -22,7 +22,6 @@ package com.novell.ldapchai.impl.directoryServer389.entry;
 import com.novell.ldapchai.ChaiConstant;
 import com.novell.ldapchai.ChaiGroup;
 import com.novell.ldapchai.ChaiUser;
-import com.novell.ldapchai.exception.ChaiError;
 import com.novell.ldapchai.exception.ChaiOperationException;
 import com.novell.ldapchai.exception.ChaiPasswordPolicyException;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
@@ -63,21 +62,7 @@ class DirectoryServer389User extends AbstractChaiUser implements ChaiUser
             throws
             ChaiUnavailableException, ChaiPasswordPolicyException, ChaiOperationException
     {
-        requireOldPassword( oldPassword );
-
-        try
-        {
-            replaceAttribute( ATTR_PASSWORD, oldPassword, newPassword );
-        }
-        catch ( ChaiOperationException e )
-        {
-            // the server reports that the value to be removed does not exist
-            if ( isLdapResult( e, 16, "noSuchAttribute" ) )
-            {
-                throw new ChaiPasswordPolicyException( e.getMessage(), ChaiError.PASSWORD_BADOLDPASSWORD );
-            }
-            throw ChaiPasswordPolicyException.forErrorMessage( e.getMessage(), e );
-        }
+        replaceOldPassword( oldPassword, newPassword );
     }
 
     @Override

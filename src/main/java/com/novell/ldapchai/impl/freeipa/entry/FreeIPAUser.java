@@ -24,6 +24,7 @@ import com.novell.ldapchai.ChaiGroup;
 import com.novell.ldapchai.ChaiConstant;
 import com.novell.ldapchai.ChaiPasswordPolicy;
 import com.novell.ldapchai.exception.ChaiOperationException;
+import com.novell.ldapchai.exception.ChaiPasswordPolicyException;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
 import com.novell.ldapchai.impl.AbstractChaiUser;
 import com.novell.ldapchai.provider.ChaiProvider;
@@ -55,6 +56,14 @@ class FreeIPAUser extends AbstractChaiUser implements ChaiUser
     FreeIPAUser( final String userDN, final ChaiProvider chaiProvider )
     {
         super( userDN, chaiProvider );
+    }
+
+    @Override
+    public void changePassword( final String oldPassword, final String newPassword )
+            throws ChaiUnavailableException, ChaiPasswordPolicyException, ChaiOperationException
+    {
+        // the server ignores the old password in a password modify request sent by an administrator
+        replaceOldPassword( oldPassword, newPassword );
     }
 
     public String getRealm()
