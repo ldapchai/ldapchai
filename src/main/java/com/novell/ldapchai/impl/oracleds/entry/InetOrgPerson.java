@@ -83,7 +83,11 @@ public class InetOrgPerson extends AbstractChaiUser implements ChaiUser
     {
         try
         {
-            replaceAttribute( ATTR_PASSWORD, oldPassword, newPassword );
+            replaceOldPassword( oldPassword, newPassword );
+        }
+        catch ( ChaiPasswordPolicyException e )
+        {
+            throw e;
         }
         catch ( ChaiOperationException e )
         {

@@ -55,7 +55,7 @@ class ChangePasswordTest
     private final List<String> writes = new ArrayList<>();
 
     @ParameterizedTest
-    @EnumSource( value = DirectoryVendor.class, names = {"OPEN_LDAP", "LLDAP", "DIRECTORY_SERVER_389", "FREEIPA", "APACHE_DS", "GENERIC"} )
+    @EnumSource( value = DirectoryVendor.class, names = {"OPEN_LDAP", "LLDAP", "DIRECTORY_SERVER_389", "FREEIPA", "ORACLE_DS", "APACHE_DS", "GENERIC"} )
     void missingOldPasswordRejected( final DirectoryVendor vendor )
             throws Exception
     {
@@ -68,7 +68,7 @@ class ChangePasswordTest
     }
 
     @ParameterizedTest
-    @EnumSource( value = DirectoryVendor.class, names = {"DIRECTORY_SERVER_389", "FREEIPA"} )
+    @EnumSource( value = DirectoryVendor.class, names = {"DIRECTORY_SERVER_389", "FREEIPA", "ORACLE_DS"} )
     void removeOldAndAddNew( final DirectoryVendor vendor )
             throws Exception
     {
@@ -80,6 +80,14 @@ class ChangePasswordTest
             assertError( ChaiError.PASSWORD_BADOLDPASSWORD, newUser( vendor, "ldap://localhost", message ), OLD );
         }
         assertNotBadOldPassword( newUser( vendor, "ldap://localhost", "[LDAP: error code 19 - invalid password syntax]" ) );
+    }
+
+    @Test
+    void oracleDsPolicyErrorKept()
+            throws Exception
+    {
+        final ChaiUser user = newUser( DirectoryVendor.ORACLE_DS, "ldap://localhost", "[LDAP: error code 19 - password in history]" );
+        Assertions.assertThrows( ChaiPasswordPolicyException.class, () -> user.changePassword( OLD, NEW ) );
     }
 
     @Test
