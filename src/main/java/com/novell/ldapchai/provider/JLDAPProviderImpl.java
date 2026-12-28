@@ -150,8 +150,18 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
             {
                 throw new ChaiUnavailableException( message, ChaiError.COMMUNICATION, false, false );
             }
-            throw ChaiUnavailableException.forErrorMessage( message );
+            throw ChaiUnavailableException.forErrorMessage( makeErrorMessage( e ) );
         }
+    }
+
+    /**
+     * Include the result code in the same format as JNDI, servers often do not send a message.
+     */
+    static String makeErrorMessage( final LDAPException e )
+    {
+        final String serverMessage = e.getLDAPErrorMessage();
+        return "[LDAP: error code " + e.getResultCode() + " - "
+                + ( serverMessage == null || serverMessage.isEmpty() ? e.resultCodeToString() : serverMessage ) + "]";
     }
 
     JLDAPProviderImpl()
@@ -191,7 +201,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -231,7 +241,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -247,7 +257,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -266,7 +276,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -288,7 +298,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -312,7 +322,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         catch ( LDAPException e )
         {
             cacheExtendedOperationException( request, e );
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
 
         try
@@ -347,7 +357,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -374,7 +384,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -412,7 +422,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -437,7 +447,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -563,7 +573,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -588,7 +598,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -609,7 +619,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -642,7 +652,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
     }
 
@@ -761,7 +771,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
                 return Collections.unmodifiableMap( returnMap );
             }
 
-            throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
+            throw ChaiOperationException.forErrorMessage( makeErrorMessage( e ), e );
         }
         return Collections.unmodifiableMap( returnMap );
     }
