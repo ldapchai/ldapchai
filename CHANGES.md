@@ -6,6 +6,7 @@
 - Fix eDirectory NMAS request encoding of integers larger than 127, which caused challenge/response writes to fail
 - Fix JLDAPProviderImpl NullPointerException when an extended operation response has no value
 - ChaiUser#changePassword now fails with PASSWORD_BADOLDPASSWORD if the old password is not correct on OpenLDAP, 389 Directory Server, ApacheDS and generic directories, which previously ignored it. Use ChaiUser#setPassword for administrative changes
+- ChaiUser#changePassword reports PASSWORD_BADOLDPASSWORD on eDirectory and Active Directory if the old password is not correct
 + Add ChaiUtility#createGroup method that uses the exact group name and sets initial members (GH-15)
 
 ## [0.8.7] 

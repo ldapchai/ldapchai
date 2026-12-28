@@ -299,7 +299,7 @@ class InetOrgPersonImpl extends AbstractChaiUser implements InetOrgPerson, ChaiU
             }
             catch ( ChaiOperationException e )
             {
-                throw new ChaiPasswordPolicyException( e.getMessage(), ChaiErrors.getErrorForMessage( e.getMessage() ) );
+                throw makeChangePasswordException( e.getMessage() );
             }
         }
         else
@@ -315,7 +315,7 @@ class InetOrgPersonImpl extends AbstractChaiUser implements InetOrgPerson, ChaiU
             }
             catch ( ChaiOperationException e )
             {
-                throw new ChaiPasswordPolicyException( e.getMessage(), ChaiErrors.getErrorForMessage( e.getMessage() ) );
+                throw makeChangePasswordException( e.getMessage() );
             }
             if ( response != null )
             {
@@ -325,10 +325,18 @@ class InetOrgPersonImpl extends AbstractChaiUser implements InetOrgPerson, ChaiU
                 {
                     LOGGER.debug( () -> "error changing nmas password: " + responseCode );
                     final String errorString = "nmas error " + responseCode;
-                    throw new ChaiPasswordPolicyException( errorString, ChaiErrors.getErrorForMessage( errorString ) );
+                    throw makeChangePasswordException( errorString );
                 }
             }
         }
+    }
+
+    private static ChaiPasswordPolicyException makeChangePasswordException( final String message )
+    {
+        final ChaiError error = ChaiErrors.getErrorForMessage( message );
+
+        // during a password change, failed authentication (-669) means that the old password is not correct
+        return new ChaiPasswordPolicyException( message, error == ChaiError.FAILED_AUTHENTICATION ? ChaiError.PASSWORD_BADOLDPASSWORD : error );
     }
 
     @Override

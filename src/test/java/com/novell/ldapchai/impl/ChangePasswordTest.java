@@ -93,6 +93,28 @@ class ChangePasswordTest
         assertNotBadOldPassword( newUser( DirectoryVendor.OPEN_LDAP, "ldap://localhost", "[LDAP: error code 53 - other reason]" ) );
     }
 
+    @Test
+    void eDirectory()
+            throws Exception
+    {
+        // the first is reported by nmas, the second by a modify
+        assertError( ChaiError.PASSWORD_BADOLDPASSWORD, newUser( DirectoryVendor.EDIRECTORY, "ldap://localhost", "nmas error -669" ), OLD );
+        assertError( ChaiError.PASSWORD_BADOLDPASSWORD,
+                newUser( DirectoryVendor.EDIRECTORY, "ldap://localhost", "[LDAP: error code 49 - NDS error: failed authentication (-669)]" ), OLD );
+        assertNotBadOldPassword( newUser( DirectoryVendor.EDIRECTORY, "ldap://localhost", "nmas error -216" ) );
+    }
+
+    @Test
+    void activeDirectory()
+            throws Exception
+    {
+        assertError( ChaiError.PASSWORD_BADOLDPASSWORD, newUser( DirectoryVendor.ACTIVE_DIRECTORY, "ldap://localhost",
+                "[LDAP: error code 19 - 00000056: AtrErr: DSID-03191077, #1: 0: 00000056: DSID-03191077, problem 1005 (CONSTRAINT_ATT_TYPE)]" ), OLD );
+        // new password does not meet the policy
+        assertError( ChaiError.PASSWORD_BADPASSWORD, newUser( DirectoryVendor.ACTIVE_DIRECTORY, "ldap://localhost",
+                "[LDAP: error code 19 - 0000052D: AtrErr: DSID-03191077, #1: 0: 0000052D: DSID-03191077, problem 1005 (CONSTRAINT_ATT_TYPE)]" ), OLD );
+    }
+
     @ParameterizedTest
     @EnumSource( value = DirectoryVendor.class, names = {"APACHE_DS", "GENERIC"} )
     void loginBeforeChange( final DirectoryVendor vendor )
@@ -157,6 +179,7 @@ class ChangePasswordTest
         handlers.put( "getProviderFactory", args -> providerFactory );
         handlers.put( "writeStringAttribute", args -> write( error, "write " + ( ( Set<?> ) args[2] ).iterator().next() ) );
         handlers.put( "replaceStringAttribute", args -> write( error, "replace " + args[2] + " " + args[3] ) );
+        handlers.put( "replaceBinaryAttribute", args -> write( error, "replace" ) );
         handlers.put( "extendedOperation", args -> write( error, "extended" ) );
         return MockProvider.newProvider( vendor, handlers ).getEntryFactory().newChaiUser( USER_DN );
     }

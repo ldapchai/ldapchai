@@ -52,6 +52,11 @@ import java.util.regex.Pattern;
 
 class UserImpl extends AbstractChaiUser implements User, Top, ChaiUser
 {
+    /**
+     * Windows error 0x56, sent by the server when the old password in a password change is not correct.
+     */
+    private static final String ERROR_INVALID_PASSWORD = "00000056:";
+
 
     // @todo: replace with @UserAccountControl
     private static final int COMPUTED_ACCOUNT_CONTROL_ACCOUNT_ACTIVE = 0x0002;
@@ -272,7 +277,11 @@ class UserImpl extends AbstractChaiUser implements User, Top, ChaiUser
         }
         catch ( ChaiOperationException e )
         {
-            if ( e.getErrorCode() == ChaiError.UNKNOWN )
+            if ( e.getMessage() != null && e.getMessage().contains( ERROR_INVALID_PASSWORD ) )
+            {
+                throw new ChaiPasswordPolicyException( e.getMessage(), ChaiError.PASSWORD_BADOLDPASSWORD );
+            }
+            else if ( e.getErrorCode() == ChaiError.UNKNOWN )
             {
                 throw new ChaiPasswordPolicyException( e.getMessage(), ChaiError.PASSWORD_BADPASSWORD );
             }
