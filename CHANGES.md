@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.8] 
+- Fix OpenLDAP/LLDAP password modify request encoding when the DN and password exceed 127 bytes (GH-35)
+- Fix eDirectory NMAS request encoding for requests larger than 1024 bytes
+- Fix eDirectory NMAS request encoding of integers larger than 127, which caused challenge/response writes to fail
+- Fix JLDAPProviderImpl NullPointerException when an extended operation response has no value
++ Add ChaiUtility#createGroup method that uses the exact group name and sets initial members (GH-15)
 
 ## [0.8.7] 
 + Add support for LLDAP directory

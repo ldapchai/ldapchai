@@ -35,6 +35,7 @@ import com.novell.ldapchai.provider.DirectoryVendor;
 import com.novell.ldapchai.provider.SearchScope;
 import com.novell.ldapchai.util.internal.ChaiLogger;
 
+import javax.naming.ldap.Rdn;
 import java.net.URI;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -42,6 +43,8 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -61,6 +64,10 @@ public final class ChaiUtility
     /**
      * Creates a new group entry in the ldap directory.  A new "groupOfNames" object is created.
      * The "cn" and "description" ldap attributes are set to the supplied name.
+     *
+     * <p>The "cn" is derived using {@link #findUniqueName(String, String, ChaiProvider)}, so it may differ from the supplied name.
+     * The group is created without any members, which is rejected by directories that enforce the standard "groupOfNames"
+     * schema, such as OpenLDAP.  Use {@link #createGroup(String, String, Collection, ChaiProvider)} to avoid both behaviors.</p>
      *
      * @param parentDN the entryDN of the new group.
      * @param name     name of the group
@@ -93,6 +100,46 @@ public final class ChaiUtility
 
         //Return the newly created group.
         return provider.getEntryFactory().newChaiGroup( entryDN.toString() );
+    }
+
+    /**
+     * Creates a new group entry in the ldap directory using exactly the supplied name.  A new "groupOfNames" object is created.
+     * The "cn" and "description" ldap attributes are set to the supplied name.  If an entry with the same name already exists,
+     * the operation fails.
+     *
+     * <p>The first member is included in the initial create operation because the standard "groupOfNames" schema (RFC 4519)
+     * requires at least one member.  Any additional members are added after the group is created.</p>
+     *
+     * @param parentDN  the entryDN of the container of the new group.
+     * @param name      name of the group
+     * @param memberDNs entryDNs of the initial members of the group.  May be empty only if the directory permits empty groups.
+     * @param provider  a ldap provider be used to create the group.
+     * @return an instance of the ChaiGroup entry
+     * @throws ChaiOperationException   If there is an error during the operation
+     * @throws ChaiUnavailableException If the directory server(s) are unavailable
+     */
+    public static ChaiGroup createGroup( final String parentDN, final String name, final Collection<String> memberDNs, final ChaiProvider provider )
+            throws ChaiOperationException, ChaiUnavailableException
+    {
+        final String entryDN = ChaiConstant.ATTR_LDAP_COMMON_NAME + "=" + Rdn.escapeValue( name ) + "," + parentDN;
+        final Iterator<String> members = new LinkedHashSet<>( memberDNs ).iterator();
+
+        final Map<String, String> createAttributes = new HashMap<>();
+        createAttributes.put( ChaiConstant.ATTR_LDAP_COMMON_NAME, name );
+        createAttributes.put( ChaiConstant.ATTR_LDAP_DESCRIPTION, name );
+        if ( members.hasNext() )
+        {
+            createAttributes.put( ChaiConstant.ATTR_LDAP_MEMBER, members.next() );
+        }
+
+        provider.createEntry( entryDN, ChaiConstant.OBJECTCLASS_BASE_LDAP_GROUP, createAttributes );
+
+        final ChaiGroup group = provider.getEntryFactory().newChaiGroup( entryDN );
+        while ( members.hasNext() )
+        {
+            group.addAttribute( ChaiConstant.ATTR_LDAP_MEMBER, members.next() );
+        }
+        return group;
     }
 
     /**

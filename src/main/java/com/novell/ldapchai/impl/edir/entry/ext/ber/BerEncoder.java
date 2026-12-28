@@ -257,7 +257,7 @@ public final class BerEncoder extends Ber
         int intsize = 4;
         int returnI = i;
 
-        while ( ( ( ( i & mask ) == 0 ) || ( ( i & mask ) == mask ) ) && ( intsize > 1 ) )
+        while ( ( ( ( returnI & mask ) == 0 ) || ( ( returnI & mask ) == mask ) ) && ( intsize > 1 ) )
         {
             intsize--;
             returnI <<= 8;
@@ -498,6 +498,8 @@ public final class BerEncoder extends Ber
             final byte[] newbuf = new byte[newsize];
             // Only copy bytes in the range [0, offset)
             System.arraycopy( buffer, 0, newbuf, 0, offset );
+            buffer = newbuf;
+            bufsize = newsize;
         }
     }
 }
