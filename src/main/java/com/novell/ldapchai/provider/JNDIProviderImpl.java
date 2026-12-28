@@ -803,6 +803,12 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
         activityPreCheck();
         getInputValidator().writeBinaryAttribute( entryDN, attributeName, values, overwrite );
 
+        if ( overwrite && values.length == 0 )
+        {
+            clearAttribute( entryDN, attributeName );
+            return;
+        }
+
         final String jndiBinarySetting = "java.naming.ldap.attributes.binary";
 
         // Create the ModificationItem
@@ -921,6 +927,12 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
         activityPreCheck();
         getInputValidator().writeStringAttribute( entryDN, attributeName, values, overwrite );
 
+
+        if ( overwrite && values.isEmpty() )
+        {
+            clearAttribute( entryDN, attributeName );
+            return;
+        }
 
         // Create the ModificationItem
         final ModificationItem[] modificationItem = new ModificationItem[values.size()];
@@ -1498,6 +1510,27 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
             return input.replaceAll( "^\"|\"$", "" );
         }
         return input;
+    }
+
+    /**
+     * Replace the attribute with no values.  The server ignores this if the attribute has no value.
+     */
+    private void clearAttribute( final String entryDN, final String attributeName )
+            throws ChaiUnavailableException, ChaiOperationException
+    {
+        final ModificationItem[] modificationItem = {
+                new ModificationItem( DirContext.REPLACE_ATTRIBUTE, new BasicAttribute( attributeName ) ),
+        };
+
+        try
+        {
+            getLdapConnection().modifyAttributes( addJndiEscape( entryDN ), modificationItem );
+        }
+        catch ( NamingException e )
+        {
+            LOGGER.trace( () -> "error during clear of attribute '" + attributeName + "', error: " + e.getMessage() );
+            throw convertNamingException( e );
+        }
     }
 
     protected static String addJndiEscape( final String input )
