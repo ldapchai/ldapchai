@@ -352,7 +352,7 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
         try
         {
             final String newDN = newRDN + "," + newParentDN;
-            ldapConnection.rename( entryDN, newDN );
+            ldapConnection.rename( addJndiEscape( entryDN ), addJndiEscape( newDN ) );
         }
         catch ( NamingException e )
         {
@@ -1057,7 +1057,7 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
         // add in basic connection info
         env.put( Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.ldap.LdapCtxFactory" );
         env.put( Context.PROVIDER_URL, ldapURL );
-        env.put( Context.SECURITY_PRINCIPAL, addJndiEscape( chaiConfig.getSetting( ChaiSetting.BIND_DN ) ) );
+        env.put( Context.SECURITY_PRINCIPAL, chaiConfig.getSetting( ChaiSetting.BIND_DN ) );
         env.put( Context.SECURITY_CREDENTIALS, chaiConfig.getBindPassword() );
 
         // set the JNDI pooler up
@@ -1506,7 +1506,8 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
         {
             return null;
         }
-        return input.replaceAll( "/", "\\\\2f" );
+        // JNDI parses the name as a composite name, which uses the backslash as an escape and the slash as a separator.
+        return input.replace( "\\", "\\\\" ).replace( "/", "\\2f" );
     }
 
     protected static BasicControl[] convertControls( final ChaiRequestControl[] controls )
