@@ -34,9 +34,7 @@ import com.novell.ldapchai.exception.ChaiUnavailableException;
 import com.novell.ldapchai.impl.AbstractChaiUser;
 import com.novell.ldapchai.provider.ChaiProvider;
 import com.novell.ldapchai.provider.ChaiSetting;
-import com.novell.ldapchai.provider.SearchScope;
 import com.novell.ldapchai.util.DefaultChaiPasswordPolicy;
-import com.novell.ldapchai.util.SearchHelper;
 import com.novell.ldapchai.util.internal.StringHelper;
 
 import java.io.UnsupportedEncodingException;
@@ -57,6 +55,7 @@ class UserImpl extends AbstractChaiUser implements User, Top, ChaiUser
     private static final int COMPUTED_ACCOUNT_CONTROL_ACCOUNT_ACTIVE = 0x0002;
     private static final int COMPUTED_ACCOUNT_CONTROL_UC_LOCKOUT = 0x0010;
     private static final int COMPUTED_ACCOUNT_CONTROL_UC_PASSWORD_EXPIRED = 0x800000;
+    private static final int ADS_UF_ACCOUNTDISABLE = 0x0002;
     private static final int ADS_UF_DONT_EXPIRE_PASSWD = 0x10000;
     private static final String LDAP_SERVER_POLICY_HINTS_OID = "1.2.840.113556.1.4.2066";
 
@@ -449,19 +448,8 @@ class UserImpl extends AbstractChaiUser implements User, Top, ChaiUser
     public boolean isAccountEnabled()
             throws ChaiOperationException, ChaiUnavailableException
     {
-        final String disabledUserSearchFilter = "(useraccountcontrol:1.2.840.113556.1.4.803:=2)";
-        final SearchHelper searchHelper = new SearchHelper();
-        searchHelper.setFilter( disabledUserSearchFilter );
-        searchHelper.setSearchScope( SearchScope.BASE );
-        final Map<String, Map<String, String>> results = this.getChaiProvider().search( this.getEntryDN(), searchHelper );
-        for ( final String resultDN : results.keySet() )
-        {
-            if ( resultDN != null && resultDN.equals( this.getEntryDN() ) )
-            {
-                return false;
-            }
-        }
-        return true;
+        final String userAccountControl = readStringAttribute( "userAccountControl" );
+        return ( StringHelper.convertStrToInt( userAccountControl, 0 ) & ADS_UF_ACCOUNTDISABLE ) == 0;
     }
 
 
