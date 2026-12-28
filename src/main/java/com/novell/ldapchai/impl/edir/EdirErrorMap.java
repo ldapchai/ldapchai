@@ -23,6 +23,11 @@ import com.novell.ldapchai.exception.ChaiError;
 import com.novell.ldapchai.exception.ErrorMap;
 import com.novell.ldapchai.util.internal.StringHelper;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
 public class EdirErrorMap implements ErrorMap
 {
     private static final EdirErrorMap SINGLETON = new EdirErrorMap();
@@ -54,6 +59,8 @@ public class EdirErrorMap implements ErrorMap
         return forMessage( message ).isAuthentication();
     }
 
+    private static final Pattern ERROR_CODE_PATTERN = Pattern.compile( "(?<!\\w)-\\d+" );
+
     private static final String UNRECOGNIZED_EXTENDED_OPERATION_ERROR_TEXT = "Unrecognized extended operation";
 
     private static EdirError forMessage( final String message )
@@ -63,12 +70,33 @@ public class EdirErrorMap implements ErrorMap
             return EdirError.UNKNOWN;
         }
 
+        final Set<String> codes = new HashSet<>();
+        final Matcher matcher = ERROR_CODE_PATTERN.matcher( message );
+        while ( matcher.find() )
+        {
+            codes.add( matcher.group() );
+        }
+
+        EdirError unmappedError = null;
         for ( final EdirError error : EdirError.values() )
         {
-            if ( message.contains( String.valueOf( error.getEdirErrorCode() ) ) )
+            if ( codes.contains( String.valueOf( error.getEdirErrorCode() ) ) )
             {
-                return error;
+                // some codes are listed more than once, use the one with a useful mapping.
+                if ( error.getChaiErrorCode() != ChaiError.UNKNOWN )
+                {
+                    return error;
+                }
+                else if ( unmappedError == null )
+                {
+                    unmappedError = error;
+                }
             }
+        }
+
+        if ( unmappedError != null )
+        {
+            return unmappedError;
         }
 
         if ( message.contains( UNRECOGNIZED_EXTENDED_OPERATION_ERROR_TEXT ) )
