@@ -83,6 +83,11 @@ public class OpenLDAPUser extends AbstractChaiUser implements ChaiUser
             if ( expirationInterval != null && expirationInterval.trim().length() > 0 )
             {
                 final long expInt = Long.parseLong( expirationInterval ) * 1000L;
+                if ( expInt <= 0 )
+                {
+                    // zero or missing pwdMaxAge means the password does not expire
+                    return null;
+                }
                 final long pwExpireTimeMs = passwordChangedTime.toEpochMilli() + expInt;
                 return Instant.ofEpochMilli( pwExpireTimeMs );
             }
