@@ -45,13 +45,15 @@ import org.apache.directory.api.ldap.model.message.Control;
 import org.apache.directory.api.ldap.model.message.DeleteRequest;
 import org.apache.directory.api.ldap.model.message.DeleteRequestImpl;
 import org.apache.directory.api.ldap.model.message.DeleteResponse;
-import org.apache.directory.api.ldap.model.message.MessageTypeEnum;
+import org.apache.directory.api.ldap.model.message.LdapResult;
 import org.apache.directory.api.ldap.model.message.ModifyDnRequest;
 import org.apache.directory.api.ldap.model.message.ModifyDnRequestImpl;
 import org.apache.directory.api.ldap.model.message.ModifyDnResponse;
 import org.apache.directory.api.ldap.model.message.ModifyRequest;
 import org.apache.directory.api.ldap.model.message.ModifyRequestImpl;
 import org.apache.directory.api.ldap.model.message.ModifyResponse;
+import org.apache.directory.api.ldap.model.message.OpaqueExtendedRequest;
+import org.apache.directory.api.ldap.model.message.OpaqueExtendedResponse;
 import org.apache.directory.api.ldap.model.message.ResultCodeEnum;
 import org.apache.directory.api.ldap.model.message.ResultResponse;
 import org.apache.directory.api.ldap.model.message.SearchRequest;
@@ -62,6 +64,7 @@ import org.apache.directory.ldap.client.api.LdapConnection;
 import org.apache.directory.ldap.client.api.LdapConnectionConfig;
 import org.apache.directory.ldap.client.api.LdapNetworkConnection;
 
+import javax.naming.NamingException;
 import javax.naming.ldap.ExtendedRequest;
 import javax.naming.ldap.ExtendedResponse;
 import javax.net.ssl.X509TrustManager;
@@ -191,7 +194,8 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
         try
         {
 
-            newConnection = new LdapNetworkConnection( ldapConnectionConfig );
+            // use a codec private to this connection because extended operation factories are registered with it
+            newConnection = new LdapNetworkConnection( ldapConnectionConfig, ApacheOpaqueExtendedOperationFactory.newCodecService() );
             newConnection.connect();
             final String bindPassword = chaiConfig.getSetting( ChaiSetting.BIND_PASSWORD );
             final String bindDN = chaiConfig.getSetting( ChaiSetting.BIND_DN );
@@ -379,126 +383,43 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
     public ExtendedResponse extendedOperation( final ExtendedRequest request )
             throws ChaiOperationException, ChaiUnavailableException, IllegalStateException
     {
-        final org.apache.directory.api.ldap.model.message.ExtendedRequest apacheRequest = new org.apache.directory.api.ldap.model.message.ExtendedRequest()
-        {
-            @Override
-            public String getRequestName()
-            {
-                return request.getID();
-            }
+        activityPreCheck();
+        getInputValidator().extendedOperation( request );
+        preCheckExtendedOperation( request );
 
-            @Override
-            public org.apache.directory.api.ldap.model.message.ExtendedRequest setRequestName( final String oid )
-            {
-                return this;
-            }
+        ApacheOpaqueExtendedOperationFactory.register( connection.getCodecService(), request.getID() );
 
-            @Override
-            public org.apache.directory.api.ldap.model.message.ExtendedRequest setMessageId( final int messageId )
-            {
-                return this;
-            }
-
-            @Override
-            public org.apache.directory.api.ldap.model.message.ExtendedRequest addControl( final Control control )
-            {
-                return null;
-            }
-
-            @Override
-            public org.apache.directory.api.ldap.model.message.ExtendedRequest addAllControls( final Control[] controls )
-            {
-                return null;
-            }
-
-            @Override
-            public org.apache.directory.api.ldap.model.message.ExtendedRequest removeControl( final Control control )
-            {
-                return null;
-            }
-
-            @Override
-            public MessageTypeEnum getResponseType()
-            {
-                return null;
-            }
-
-            @Override
-            public ResultResponse getResultResponse()
-            {
-                return null;
-            }
-
-            @Override
-            public boolean hasResponse()
-            {
-                return false;
-            }
-
-            @Override
-            public MessageTypeEnum getType()
-            {
-                return null;
-            }
-
-            @Override
-            public Map<String, Control> getControls()
-            {
-                return null;
-            }
-
-            @Override
-            public Control getControl( final String oid )
-            {
-                return null;
-            }
-
-            @Override
-            public boolean hasControl( final String oid )
-            {
-                return false;
-            }
-
-            @Override
-            public int getMessageId()
-            {
-                return 0;
-            }
-
-            @Override
-            public Object get( final Object key )
-            {
-                return null;
-            }
-
-            @Override
-            public Object put( final Object key, final Object value )
-            {
-                return null;
-            }
-        };
+        final org.apache.directory.api.ldap.model.message.ExtendedResponse response;
         try
         {
-            final org.apache.directory.api.ldap.model.message.ExtendedResponse apacheResponse = connection.extended( apacheRequest );
-            final ExtendedResponse extendedResponse = new ExtendedResponse()
-            {
-                @Override
-                public String getID()
-                {
-                    return apacheResponse.getResponseName();
-                }
-
-                @Override
-                public byte[] getEncodedValue()
-                {
-                    return null;
-                }
-            };
-            return extendedResponse;
+            response = connection.extended( new OpaqueExtendedRequest( request.getID(), request.getEncodedValue() ) );
         }
         catch ( LdapException e )
         {
+            cacheExtendedOperationException( request, e );
             throw ChaiOperationException.forErrorMessage( e.getMessage(), e );
+        }
+
+        final LdapResult ldapResult = response.getLdapResult();
+        if ( ldapResult.getResultCode() != ResultCodeEnum.SUCCESS )
+        {
+            // same format used by JNDI, the diagnostic message by itself is optional and often empty.
+            final ChaiOperationException e = ChaiOperationException.forErrorMessage(
+                    "[LDAP: error code " + ldapResult.getResultCode().getValue() + " - " + ldapResult.getDiagnosticMessage() + "]" );
+            cacheExtendedOperationException( request, e );
+            throw e;
+        }
+
+        final byte[] responseValue = response instanceof OpaqueExtendedResponse
+                ? ( ( OpaqueExtendedResponse ) response ).getResponseValue()
+                : null;
+        try
+        {
+            return request.createExtendedResponse( response.getResponseName(), responseValue, 0, responseValue == null ? 0 : responseValue.length );
+        }
+        catch ( NamingException e )
+        {
+            throw new IllegalStateException( "unexpected error while converting ldap extended response: " + e.getMessage(), e );
         }
     }
 
