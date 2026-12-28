@@ -317,7 +317,9 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
 
         try
         {
-            return request.createExtendedResponse( ldapResponse.getID(), ldapResponse.getValue(), 0, ldapResponse.getValue().length );
+            // the response value is optional, for example OpenLDAP does not return one for a password modify request.
+            final byte[] responseValue = ldapResponse.getValue();
+            return request.createExtendedResponse( ldapResponse.getID(), responseValue, 0, responseValue == null ? 0 : responseValue.length );
         }
         catch ( NamingException e )
         {
