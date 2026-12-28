@@ -22,6 +22,7 @@ package com.novell.ldapchai.util;
 import com.novell.ldapchai.ChaiEntry;
 import com.novell.ldapchai.exception.ChaiOperationException;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
+import com.novell.ldapchai.util.internal.ChaiLogger;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -66,6 +67,8 @@ import java.util.StringTokenizer;
  */
 public class ConfigObjectRecord
 {
+    private static final ChaiLogger LOGGER = ChaiLogger.getLogger( ConfigObjectRecord.class );
+
 
     static final String EMPTY_RECORD_VALUE = ".";
     static final String RECORD_SEPERATOR = "#";
@@ -174,7 +177,12 @@ public class ConfigObjectRecord
 
         for ( final String value : values )
         {
-            final ConfigObjectRecord loopRec = parseString( value );
+            final ConfigObjectRecord loopRec = parseStoredValue( value );
+            if ( loopRec == null )
+            {
+                continue;
+            }
+
             loopRec.objectEntry = ldapEntry;
             loopRec.attr = attr;
             cors.add( loopRec );
@@ -215,6 +223,25 @@ public class ConfigObjectRecord
             throw new IllegalArgumentException( "Data value is mailformed, invalid ConfigObjectRecord '" + input + "'" );
         }
         return cor;
+    }
+
+    /**
+     * Parse a value read from the directory.  The attribute can also contain values that are not records.
+     *
+     * @param value an attribute value
+     * @return the record, or null if the value is not a record.
+     */
+    private static ConfigObjectRecord parseStoredValue( final String value )
+    {
+        try
+        {
+            return parseString( value );
+        }
+        catch ( IllegalArgumentException e )
+        {
+            LOGGER.debug( () -> "ignoring attribute value that is not a config object record" );
+            return null;
+        }
     }
 
     private void parseObjectRecord( final String inputString )
@@ -314,8 +341,8 @@ public class ConfigObjectRecord
         {
             for ( final String currentValue : currentValues )
             {
-                final ConfigObjectRecord record = ConfigObjectRecord.parseString( currentValue );
-                if ( record.getRecordType().equals( recordType ) && record.getGuid1().equals( guid1 ) && record.getGuid2().equals( guid2 ) )
+                final ConfigObjectRecord record = parseStoredValue( currentValue );
+                if ( record != null && record.getRecordType().equals( recordType ) && record.getGuid1().equals( guid1 ) && record.getGuid2().equals( guid2 ) )
                 {
                     final String existingValue = record.toString();
                     final String newValue = this.toString();
