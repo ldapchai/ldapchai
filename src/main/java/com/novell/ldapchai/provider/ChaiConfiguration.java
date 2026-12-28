@@ -441,7 +441,7 @@ public class ChaiConfiguration
 
         public ChaiConfiguration build()
         {
-            return new ChaiConfiguration( implementationConfiguration, settings, trustManager );
+            return new ChaiConfiguration( implementationConfiguration, new LinkedHashMap<>( settings ), trustManager );
         }
     }
 }
