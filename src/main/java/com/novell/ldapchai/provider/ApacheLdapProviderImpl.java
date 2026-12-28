@@ -26,8 +26,8 @@ import com.novell.ldapchai.exception.ChaiOperationException;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
 import com.novell.ldapchai.util.internal.ChaiLogger;
 import com.novell.ldapchai.util.SearchHelper;
+import org.apache.directory.api.ldap.model.constants.SchemaConstants;
 import org.apache.directory.api.ldap.model.cursor.CursorException;
-import org.apache.directory.api.ldap.model.cursor.EntryCursor;
 import org.apache.directory.api.ldap.model.cursor.SearchCursor;
 import org.apache.directory.api.ldap.model.entry.Attribute;
 import org.apache.directory.api.ldap.model.entry.DefaultAttribute;
@@ -38,6 +38,7 @@ import org.apache.directory.api.ldap.model.entry.Modification;
 import org.apache.directory.api.ldap.model.entry.ModificationOperation;
 import org.apache.directory.api.ldap.model.entry.Value;
 import org.apache.directory.api.ldap.model.exception.LdapException;
+import org.apache.directory.api.ldap.model.exception.LdapOperationException;
 import org.apache.directory.api.ldap.model.message.AddRequest;
 import org.apache.directory.api.ldap.model.message.AddRequestImpl;
 import org.apache.directory.api.ldap.model.message.AddResponse;
@@ -204,7 +205,10 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
             {
                 throw new ChaiUnavailableException( message, ChaiError.COMMUNICATION, false, false, e );
             }
-            throw ChaiUnavailableException.forErrorMessage( message, e );
+            final String errorMessage = e instanceof LdapOperationException && ( ( LdapOperationException ) e ).getResultCode() != null
+                    ? makeErrorMessage( ( ( LdapOperationException ) e ).getResultCode(), message )
+                    : message;
+            throw ChaiUnavailableException.forErrorMessage( errorMessage, e );
         }
         catch ( Exception e )
         {
@@ -552,36 +556,101 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
     private List<Value> readMultiAttribute( final String entryDN, final String attribute )
             throws ChaiOperationException
     {
-        try
+        final Attribute attr = readEntry( entryDN, Collections.singleton( attribute ) ).get( attribute );
+        if ( attr == null )
         {
-            final EntryCursor entries = connection.search(
-                    entryDN,
-                    ChaiConstant.FILTER_OBJECTCLASS_ANY,
-                    org.apache.directory.api.ldap.model.message.SearchScope.OBJECT,
-                    attribute
-            );
-            final Entry entry = entries.iterator().next();
-            final List<Value> returnSet = new ArrayList<>();
-            final Attribute attr = entry.get( attribute );
-            if ( attr == null )
-            {
-                return null;
-            }
-            for ( final Value value : attr )
-            {
-                if ( value != null )
-                {
-                    returnSet.add( value );
-                }
-            }
-            return Collections.unmodifiableList( returnSet );
-
+            return null;
         }
-        catch ( LdapException e )
+
+        final List<Value> returnSet = new ArrayList<>();
+        for ( final Value value : attr )
+        {
+            if ( value != null )
+            {
+                returnSet.add( value );
+            }
+        }
+        return Collections.unmodifiableList( returnSet );
+    }
+
+    private Entry readEntry( final String entryDN, final Set<String> attributes )
+            throws ChaiOperationException
+    {
+        final SearchHelper searchHelper = new SearchHelper();
+        searchHelper.setFilter( ChaiConstant.FILTER_OBJECTCLASS_ANY );
+        searchHelper.setSearchScope( SearchScope.BASE );
+        searchHelper.setAttributes( attributes );
+
+        final List<Entry> entries = searchEntries( entryDN, searchHelper );
+        if ( entries.isEmpty() )
+        {
+            throw new ChaiOperationException( "no such entry: " + entryDN, ChaiError.NO_SUCH_ENTRY );
+        }
+        return entries.get( 0 );
+    }
+
+    private List<Entry> searchEntries( final String baseDN, final SearchHelper searchHelper )
+            throws ChaiOperationException
+    {
+        try ( SearchCursor searchCursor = connection.search( makeSearchRequest( baseDN, searchHelper ) ) )
+        {
+            return readEntries( searchCursor );
+        }
+        catch ( final CursorException | LdapException e )
         {
             throw ChaiOperationException.forErrorMessage( e.getMessage(), e );
         }
+        catch ( final IOException e )
+        {
+            throw new ChaiOperationException( "io error during search: " + e.getMessage(), ChaiError.COMMUNICATION, e );
+        }
+    }
 
+    static SearchRequest makeSearchRequest( final String baseDN, final SearchHelper searchHelper )
+            throws LdapException
+    {
+        final SearchRequest searchRequest = new SearchRequestImpl();
+        searchRequest.setBase( new Dn( baseDN ) );
+        searchRequest.setFilter( searchHelper.getFilter() );
+        searchRequest.setScope( figureSearchScope( searchHelper.getSearchScope() ) );
+        searchRequest.setSizeLimit( searchHelper.getMaxResults() );
+
+        // SearchHelper uses milliseconds, LDAP uses seconds
+        searchRequest.setTimeLimit( ( int ) ( ( searchHelper.getTimeLimit() + 999L ) / 1000L ) );
+
+        if ( searchHelper.getAttributes() != null )
+        {
+            if ( searchHelper.getAttributes().isEmpty() )
+            {
+                searchRequest.addAttributes( SchemaConstants.NO_ATTRIBUTE );
+            }
+            else
+            {
+                searchRequest.addAttributes( searchHelper.getAttributes().toArray( new String[0] ) );
+            }
+        }
+        return searchRequest;
+    }
+
+    static List<Entry> readEntries( final SearchCursor searchCursor )
+            throws ChaiOperationException, LdapException, CursorException
+    {
+        final List<Entry> entries = new ArrayList<>();
+        while ( searchCursor.next() )
+        {
+            // the server can also return references to other servers
+            if ( searchCursor.isEntry() )
+            {
+                entries.add( searchCursor.getEntry() );
+            }
+        }
+
+        final ResultResponse searchResultDone = searchCursor.getSearchResultDone();
+        if ( searchResultDone.getLdapResult().getResultCode() != ResultCodeEnum.SIZE_LIMIT_EXCEEDED )
+        {
+            processResponse( searchResultDone );
+        }
+        return entries;
     }
 
     @Override
@@ -591,18 +660,10 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
         activityPreCheck();
         getInputValidator().readStringAttribute( entryDN, attribute );
 
+        final Attribute attr = readEntry( entryDN, Collections.singleton( attribute ) ).get( attribute );
         try
         {
-            final EntryCursor entries = connection.search(
-                    entryDN,
-                    ChaiConstant.FILTER_OBJECTCLASS_ANY,
-                    org.apache.directory.api.ldap.model.message.SearchScope.OBJECT,
-                    attribute
-            );
-            final Entry entry = entries.iterator().next();
-            final Attribute attr = entry.get( attribute );
             return attr == null ? null : attr.getString();
-
         }
         catch ( LdapException e )
         {
@@ -617,20 +678,14 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
         activityPreCheck();
         getInputValidator().readStringAttributes( entryDN, attributes );
 
+        final Entry entry = readEntry( entryDN, attributes );
         try
         {
-            final EntryCursor entries = connection.search(
-                    entryDN,
-                    ChaiConstant.FILTER_OBJECTCLASS_ANY,
-                    org.apache.directory.api.ldap.model.message.SearchScope.OBJECT,
-                    attributes.toArray( new String[0] )
-            );
-            final Entry entry = entries.iterator().next();
             final Collection<Attribute> attrs = entry.getAttributes();
             final Map<String, String> returnMap = new LinkedHashMap<>();
             for ( final Attribute attr : attrs )
             {
-                final String name = attr.getId();
+                final String name = attr.getUpId();
                 final String value = attr.getString();
                 returnMap.put( name, value );
             }
@@ -760,52 +815,29 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
     private Map<String, Map<String, List<String>>> searchImpl( final String baseDN, final SearchHelper searchHelper, final boolean multivalued )
             throws ChaiUnavailableException, ChaiOperationException
     {
-        try
+        final Map<String, Map<String, List<String>>> returnObj = new LinkedHashMap<>();
+        for ( final Entry entry : searchEntries( baseDN, searchHelper ) )
         {
-            final SearchRequest searchRequest = new SearchRequestImpl();
-            searchRequest.setBase( new Dn( baseDN ) );
-            searchRequest.setFilter( searchHelper.getFilter() );
-            searchRequest.setScope( figureSearchScope( searchHelper.getSearchScope() ) );
-            searchRequest.setSizeLimit( searchHelper.getMaxResults() );
-            searchRequest.setTimeLimit( searchHelper.getTimeLimit() );
-
-            final SearchCursor searchCursor = connection.search( searchRequest );
-
-            final Map<String, Map<String, List<String>>> returnObj = new LinkedHashMap<>();
-
-            while ( searchCursor.next() )
+            final Map<String, List<String>> entryMap = new HashMap<>();
+            for ( final Attribute returnAttr : entry )
             {
-                final Entry entry = searchCursor.getEntry();
-                final String dnValue = entry.getDn().getName();
-                final Map<String, List<String>> entryMap = new HashMap<>();
-                for ( Attribute returnAttr : entry )
+                final List<String> valueList = new ArrayList<>();
+                for ( final Value value : returnAttr )
                 {
-                    final String attrName = returnAttr.getId();
-                    final List<String> valueList = new ArrayList<>();
-                    if ( multivalued )
+                    valueList.add( value.getString() );
+                    if ( !multivalued )
                     {
-                        for ( Value value : returnAttr )
-                        {
-                            valueList.add( value.getString() );
-                        }
+                        break;
                     }
-                    else
-                    {
-                        final String value = returnAttr.iterator().next().getString();
-                        valueList.add( value );
-                    }
-                    entryMap.put( attrName, Collections.unmodifiableList( valueList ) );
                 }
-                returnObj.put( dnValue, Collections.unmodifiableMap( entryMap ) );
+                if ( !valueList.isEmpty() )
+                {
+                    entryMap.put( returnAttr.getUpId(), Collections.unmodifiableList( valueList ) );
+                }
             }
-
-            return Collections.unmodifiableMap( returnObj );
-
+            returnObj.put( entry.getDn().getName(), Collections.unmodifiableMap( entryMap ) );
         }
-        catch ( final CursorException | LdapException e )
-        {
-            throw ChaiOperationException.forErrorMessage( e.getMessage(), e );
-        }
+        return Collections.unmodifiableMap( returnObj );
     }
 
     @Override
@@ -936,9 +968,18 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
         final boolean success = response.getLdapResult().getResultCode() == ResultCodeEnum.SUCCESS;
         if ( !success )
         {
-            final String msg = response.getLdapResult().getDiagnosticMessage();
-            throw ChaiOperationException.forErrorMessage( msg );
+            throw ChaiOperationException.forErrorMessage(
+                    makeErrorMessage( response.getLdapResult().getResultCode(), response.getLdapResult().getDiagnosticMessage() ) );
         }
+    }
+
+    /**
+     * Include the result code in the same format as JNDI, servers often do not send a message.
+     */
+    private static String makeErrorMessage( final ResultCodeEnum resultCode, final String serverMessage )
+    {
+        return "[LDAP: error code " + resultCode.getValue() + " - "
+                + ( serverMessage == null || serverMessage.isEmpty() ? resultCode.getMessage() : serverMessage ) + "]";
     }
 
     private static org.apache.directory.api.ldap.model.message.SearchScope figureSearchScope( final SearchScope searchScope )
