@@ -31,5 +31,20 @@ public class ChaiPasswordPolicyException extends ChaiOperationException
     {
         super( message, errorCode );
     }
+
+    public ChaiPasswordPolicyException( final String message, final ChaiError errorCode, final Throwable cause )
+    {
+        super( message, errorCode, cause );
+    }
+
+    public static ChaiPasswordPolicyException forErrorMessage( final String errorMessage )
+    {
+        return new ChaiPasswordPolicyException( errorMessage, ChaiErrors.getErrorForMessage( errorMessage ) );
+    }
+
+    public static ChaiPasswordPolicyException forErrorMessage( final String errorMessage, final Throwable cause )
+    {
+        return new ChaiPasswordPolicyException( errorMessage, ChaiErrors.getErrorForMessage( errorMessage ), cause );
+    }
 }
 
