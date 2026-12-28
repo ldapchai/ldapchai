@@ -132,7 +132,7 @@ class ChaiHelpdeskAnswer implements HelpdeskAnswer
             throws NoSuchAlgorithmException, UnsupportedEncodingException
     {
         final MessageDigest md = MessageDigest.getInstance( "SHA1" );
-        md.update( text.getBytes( "iso-8859-1" ), 0, text.length() );
+        md.update( text.getBytes( "iso-8859-1" ) );
         final byte[] key = new byte[16];
         System.arraycopy( md.digest(), 0, key, 0, 16 );
         return new SecretKeySpec( key, "AES" );
