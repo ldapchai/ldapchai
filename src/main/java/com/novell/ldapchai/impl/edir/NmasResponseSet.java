@@ -319,9 +319,15 @@ public class NmasResponseSet extends AbstractResponseSet
                     success = false;
                 }
             }
+            catch ( ChaiUnavailableException e )
+            {
+                LOGGER.error( () -> "error while writing nmas answer: " + e.getMessage() );
+                throw e;
+            }
             catch ( Exception e )
             {
                 LOGGER.error( () -> "error while writing nmas answer: " + e.getMessage() );
+                success = false;
             }
         }
 
