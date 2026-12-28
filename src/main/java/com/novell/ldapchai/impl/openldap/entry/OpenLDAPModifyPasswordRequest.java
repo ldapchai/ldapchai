@@ -19,12 +19,15 @@
 
 package com.novell.ldapchai.impl.openldap.entry;
 
+import com.novell.ldapchai.impl.edir.entry.ext.ber.Ber;
+import com.novell.ldapchai.impl.edir.entry.ext.ber.BerEncoder;
 import com.novell.ldapchai.provider.ChaiConfiguration;
 import com.novell.ldapchai.provider.ChaiSetting;
 
 import javax.naming.SizeLimitExceededException;
 import javax.naming.ldap.ExtendedRequest;
 import javax.naming.ldap.ExtendedResponse;
+import java.io.IOException;
 import java.nio.charset.Charset;
 
 /**
@@ -50,6 +53,11 @@ public class OpenLDAPModifyPasswordRequest
     private static final byte LDAP_TAG_EXOP_X_MODIFY_PASSWD_ID =
             ( byte ) 0x80;
     /**
+     * The BER tag for the modify password old password entry.
+     */
+    private static final byte LDAP_TAG_EXOP_X_MODIFY_PASSWD_OLD =
+            ( byte ) 0x81;
+    /**
      * The BER tag for the modify password new password entry.
      */
     private static final byte LDAP_TAG_EXOP_X_MODIFY_PASSWD_NEW =
@@ -62,6 +70,10 @@ public class OpenLDAPModifyPasswordRequest
      * The password to change to.
      */
     private String modifyPassword;
+    /**
+     * The current password, or null if the server should not verify it.
+     */
+    private String oldPassword;
 
     private final transient ChaiConfiguration chaiConfiguration;
 
@@ -73,7 +85,7 @@ public class OpenLDAPModifyPasswordRequest
      * @param chaiConfiguration appropriate chaiConfiguration
      * @throws NullPointerException                    if dn or password is null
      * @throws javax.naming.SizeLimitExceededException when the dn or password
-     *                                                 is too long
+     *                                                 is empty
      */
     public OpenLDAPModifyPasswordRequest( final String dn, final String password, final ChaiConfiguration chaiConfiguration )
             throws NullPointerException, SizeLimitExceededException
@@ -90,38 +102,53 @@ public class OpenLDAPModifyPasswordRequest
             throw new NullPointerException( "password cannot be null" );
         }
 
-        final int dnlen = dn.length();
-        final int passlen = password.length();
-        final int totallen = 4 + dnlen + passlen;
-
-        if ( dnlen <= 0 )
+        if ( dn.isEmpty() )
         {
             throw new SizeLimitExceededException( "dn cannot be 0 length" );
         }
 
-        if ( dnlen > 0xFF )
-        {
-            throw new SizeLimitExceededException( "dn cannot be larger then 255 characters" );
-        }
-
-        if ( passlen <= 0 )
+        if ( password.isEmpty() )
         {
             throw new SizeLimitExceededException( "password cannot be 0 length" );
         }
 
-        if ( passlen > 0xFF )
-        {
-            throw new SizeLimitExceededException( "password cannot be larger then 255 characters" );
-        }
-
-        if ( totallen > 0xFF )
-        {
-            throw new SizeLimitExceededException( "the length of the dn + the lengh of the password cannot"
-                            + " exceed 251 characters" );
-        }
-
         modifyDn = dn;
         modifyPassword = password;
+    }
+
+    /**
+     * Creates a request that also includes the current password.  The server rejects the request if
+     * the current password is not correct.
+     *
+     * @param dn          the dn whose password is to change
+     * @param oldPassword the current password
+     * @param newPassword the new password
+     * @param chaiConfiguration appropriate chaiConfiguration
+     * @throws NullPointerException                    if dn or either password is null
+     * @throws javax.naming.SizeLimitExceededException when the dn or either password
+     *                                                 is empty
+     */
+    public OpenLDAPModifyPasswordRequest(
+            final String dn,
+            final String oldPassword,
+            final String newPassword,
+            final ChaiConfiguration chaiConfiguration
+    )
+            throws NullPointerException, SizeLimitExceededException
+    {
+        this( dn, newPassword, chaiConfiguration );
+
+        if ( oldPassword == null )
+        {
+            throw new NullPointerException( "oldPassword cannot be null" );
+        }
+
+        if ( oldPassword.isEmpty() )
+        {
+            throw new SizeLimitExceededException( "oldPassword cannot be 0 length" );
+        }
+
+        this.oldPassword = oldPassword;
     }
 
     /**
@@ -143,39 +170,29 @@ public class OpenLDAPModifyPasswordRequest
     @Override
     public byte[] getEncodedValue()
     {
-        final String characterEncoding = this.chaiConfiguration.getSetting( ChaiSetting.LDAP_CHARACTER_ENCODING );
-        final byte[] password = modifyPassword.getBytes( Charset.forName( characterEncoding ) );
-        final byte[] dn = modifyDn.getBytes( Charset.forName( characterEncoding ) );
+        final Charset charset = Charset.forName( this.chaiConfiguration.getSetting( ChaiSetting.LDAP_CHARACTER_ENCODING ) );
 
-        // Sequence tag (1) + sequence length (1) + dn tag (1) +
-        // dn length (1) + dn (variable) + password tag (1) +
-        // password length (1) + password (variable)
-        final int encodedLength = 6 + dn.length + password.length;
-
-        final byte[] encoded = new byte[encodedLength];
-
-        int valueI = 0;
-
-        // sequence start
-        encoded[valueI++] = ( byte ) 0x30;
-
-        // length of body
-        encoded[valueI++] = ( byte ) ( 4 + dn.length + password.length );
-
-
-        encoded[valueI++] = LDAP_TAG_EXOP_X_MODIFY_PASSWD_ID;
-        encoded[valueI++] = ( byte ) dn.length;
-
-        System.arraycopy( dn, 0, encoded, valueI, dn.length );
-        valueI += dn.length;
-
-        encoded[valueI++] = LDAP_TAG_EXOP_X_MODIFY_PASSWD_NEW;
-        encoded[valueI++] = ( byte ) password.length;
-
-        System.arraycopy( password, 0, encoded, valueI, password.length );
-        valueI += password.length;
-
-        return encoded;
+        // PasswdModifyRequestValue ::= SEQUENCE {
+        //     userIdentity    [0]  OCTET STRING OPTIONAL
+        //     oldPasswd       [1]  OCTET STRING OPTIONAL
+        //     newPasswd       [2]  OCTET STRING OPTIONAL }
+        final BerEncoder berEncoder = new BerEncoder();
+        try
+        {
+            berEncoder.beginSeq( Ber.ASN_SEQUENCE | Ber.ASN_CONSTRUCTOR );
+            berEncoder.encodeOctetString( modifyDn.getBytes( charset ), LDAP_TAG_EXOP_X_MODIFY_PASSWD_ID );
+            if ( oldPassword != null )
+            {
+                berEncoder.encodeOctetString( oldPassword.getBytes( charset ), LDAP_TAG_EXOP_X_MODIFY_PASSWD_OLD );
+            }
+            berEncoder.encodeOctetString( modifyPassword.getBytes( charset ), LDAP_TAG_EXOP_X_MODIFY_PASSWD_NEW );
+            berEncoder.endSeq();
+        }
+        catch ( final IOException e )
+        {
+            throw new IllegalStateException( "unable to encode modify password request: " + e.getMessage(), e );
+        }
+        return berEncoder.getTrimmedBuf();
     }
 
     /**

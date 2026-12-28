@@ -23,6 +23,7 @@ import com.novell.ldapchai.ChaiGroup;
 import com.novell.ldapchai.ChaiPasswordPolicy;
 import com.novell.ldapchai.ChaiUser;
 import com.novell.ldapchai.exception.ChaiOperationException;
+import com.novell.ldapchai.exception.ChaiPasswordPolicyException;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
 import com.novell.ldapchai.impl.AbstractChaiUser;
 import com.novell.ldapchai.provider.ChaiProvider;
@@ -36,6 +37,14 @@ class ApacheDSUser extends AbstractChaiUser implements ChaiUser
     ApacheDSUser( final String userDN, final ChaiProvider chaiProvider )
     {
         super( userDN, chaiProvider );
+    }
+
+    @Override
+    public void changePassword( final String oldPassword, final String newPassword )
+            throws ChaiUnavailableException, ChaiPasswordPolicyException, ChaiOperationException
+    {
+        verifyOldPasswordByLogin( oldPassword );
+        super.changePassword( oldPassword, newPassword );
     }
 
 

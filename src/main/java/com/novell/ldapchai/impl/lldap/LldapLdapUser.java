@@ -120,6 +120,9 @@ public class LldapLdapUser extends AbstractChaiUser implements ChaiUser
     public void changePassword( final String oldPassword, final String newPassword )
             throws ChaiUnavailableException, ChaiPasswordPolicyException, ChaiOperationException
     {
+        // the server ignores the old password in a password modify request
+        verifyOldPasswordByLogin( oldPassword );
+
         try
         {
             getChaiProvider().extendedOperation( new OpenLDAPModifyPasswordRequest( this.getEntryDN(), newPassword, getChaiProvider().getChaiConfiguration() ) );

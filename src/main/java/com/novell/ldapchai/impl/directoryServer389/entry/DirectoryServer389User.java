@@ -62,14 +62,7 @@ class DirectoryServer389User extends AbstractChaiUser implements ChaiUser
             throws
             ChaiUnavailableException, ChaiPasswordPolicyException, ChaiOperationException
     {
-        try
-        {
-            writeStringAttribute( ATTR_PASSWORD, newPassword );
-        }
-        catch ( ChaiOperationException e )
-        {
-            throw ChaiPasswordPolicyException.forErrorMessage( e.getMessage(), e );
-        }
+        replaceOldPassword( oldPassword, newPassword );
     }
 
     @Override
