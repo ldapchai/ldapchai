@@ -187,7 +187,7 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
             }
         }
 
-        final LdapConnection newConnection;
+        LdapConnection newConnection = null;
         try
         {
 
@@ -199,6 +199,7 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
         }
         catch ( LdapException e )
         {
+            closeFailedConnection( newConnection );
             final String message = e.getMessage();
             if ( message.contains( "Cannot connect on the server" ) )
             {
@@ -208,12 +209,27 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
         }
         catch ( Exception e )
         {
-            e.printStackTrace();
+            closeFailedConnection( newConnection );
             final String message = e.getMessage();
             throw new ChaiUnavailableException( message, ChaiError.UNKNOWN, false, false, e );
         }
 
         connection = newConnection;
+    }
+
+    private static void closeFailedConnection( final LdapConnection ldapConnection )
+    {
+        if ( ldapConnection != null )
+        {
+            try
+            {
+                ldapConnection.close();
+            }
+            catch ( Exception e )
+            {
+                LOGGER.trace( () -> "error closing connection after failed bind: " + e.getMessage() );
+            }
+        }
     }
 
     @Override

@@ -145,6 +145,15 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         }
         catch ( LDAPException e )
         {
+            try
+            {
+                ldapConnection.disconnect();
+            }
+            catch ( LDAPException e2 )
+            {
+                LOGGER.trace( () -> "error closing connection after failed bind: " + e2.getMessage() );
+            }
+
             final String message = e.getMessage();
             if ( message.contains( "Connect Error" ) )
             {
