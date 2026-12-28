@@ -35,6 +35,7 @@ import javax.naming.Context;
 import javax.naming.InterruptedNamingException;
 import javax.naming.NamingEnumeration;
 import javax.naming.NamingException;
+import javax.naming.PartialResultException;
 import javax.naming.ServiceUnavailableException;
 import javax.naming.SizeLimitExceededException;
 import javax.naming.directory.Attribute;
@@ -1300,12 +1301,31 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
             return null;
         }
 
+        private boolean hasMoreResults( final NamingEnumeration<SearchResult> answer )
+                throws NamingException
+        {
+            try
+            {
+                return answer.hasMore();
+            }
+            catch ( PartialResultException e )
+            {
+                // thrown after the last entry if the server also returned referrals, such as an active directory domain root search.
+                if ( chaiConfiguration.getBooleanSetting( ChaiSetting.LDAP_FOLLOW_REFERRALS ) || e.getRootCause() != null )
+                {
+                    throw e;
+                }
+                LOGGER.debug( () -> "ignoring referrals in search result: " + e.getMessage() );
+                return false;
+            }
+        }
+
         private void parseSearchResults(
                 final NamingEnumeration<SearchResult> answer
         )
                 throws NamingException
         {
-            while ( answer.hasMore() )
+            while ( hasMoreResults( answer ) )
             {
                 final SearchResult searchResult = answer.next();
 
