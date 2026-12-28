@@ -1195,8 +1195,8 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
             final int maxPageSize = getChaiConfiguration().getIntSetting( ChaiSetting.LDAP_SEARCH_PAGING_SIZE );
 
             // enabling paging if search count is unlimited (0) or bigger than the max page size.
-            final boolean pagingEnabled = ( searchControls.getCountLimit() == 0 || ( searchControls.getCountLimit() > maxPageSize )
-                    && supportsSearchResultPaging() );
+            final boolean pagingEnabled = ( searchControls.getCountLimit() == 0 || searchControls.getCountLimit() > maxPageSize )
+                    && supportsSearchResultPaging();
 
             final LdapContext ldapConnection = getLdapConnection();
 
