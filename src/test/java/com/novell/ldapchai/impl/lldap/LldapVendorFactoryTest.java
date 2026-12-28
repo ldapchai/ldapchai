@@ -41,6 +41,22 @@ class LldapVendorFactoryTest
     }
 
     @Test
+    public void stringToInstantFormatsTest()
+    {
+        final LldapVendorFactory factory = new LldapVendorFactory();
+
+        // LLDAP 0.6.3 and later
+        Assertions.assertEquals( Instant.parse( "2022-10-20T21:46:12Z" ), factory.stringToInstant( "20221020214612Z" ) );
+
+        // earlier versions omit the fraction, or use 3, 6 or 9 digits
+        Assertions.assertEquals( Instant.parse( "2022-10-20T21:46:12Z" ), factory.stringToInstant( "2022-10-20T21:46:12+00:00" ) );
+        Assertions.assertEquals( Instant.parse( "2022-10-20T21:46:12.123Z" ), factory.stringToInstant( "2022-10-20T21:46:12.123+00:00" ) );
+        Assertions.assertEquals( Instant.parse( "2022-10-20T21:46:12.123456Z" ), factory.stringToInstant( "2022-10-20T21:46:12.123456+00:00" ) );
+
+        Assertions.assertThrows( IllegalArgumentException.class, () -> factory.stringToInstant( "invalid" ) );
+    }
+
+    @Test
     public void instantToStringTest()
     {
         final LldapVendorFactory factory = new LldapVendorFactory();
