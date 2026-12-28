@@ -28,6 +28,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Proxy;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
@@ -46,6 +47,7 @@ class CachingWrapper extends AbstractWrapper
 
     private final ChaiProvider realProvider;
     private final ChaiProvider memorizedProvider;
+    private final Memorizer memorizer;
 
     static ChaiProviderImplementor forProvider( final ChaiProviderImplementor chaiProvider )
     {
@@ -73,7 +75,11 @@ class CachingWrapper extends AbstractWrapper
         final int maxTime = Integer.parseInt( providerImpl.getChaiConfiguration().getSetting( ChaiSetting.CACHE_MAXIMUM_AGE ) );
 
         this.realProvider = providerImpl;
-        this.memorizedProvider = ( ChaiProviderImplementor ) Memorizer.forObject( realProvider, maxSize, maxTime );
+        this.memorizer = new Memorizer( realProvider, maxTime, maxSize );
+        this.memorizedProvider = ( ChaiProvider ) Proxy.newProxyInstance(
+                realProvider.getClass().getClassLoader(),
+                realProvider.getClass().getInterfaces(),
+                memorizer );
     }
 
     @Override
@@ -107,14 +113,11 @@ class CachingWrapper extends AbstractWrapper
 
     public void clearCache()
     {
-        assert ( memorizedProvider instanceof Memorizer );
-        ( ( Memorizer ) memorizedProvider ).clearCache();
+        memorizer.clearCache();
     }
 
     private static class Memorizer implements InvocationHandler
     {
-        private static final ChaiLogger LOGGER = ChaiLogger.getLogger( Memorizer.class );
-
         private final Object memorizedObject;
 
         private final Map<Method, Map<List<Object>, ValueWrapper>> hardCache = new HashMap<>();
@@ -123,70 +126,50 @@ class CachingWrapper extends AbstractWrapper
 
         private final ReentrantLock lock = new ReentrantLock();
 
-        // timeout values stored as primitives for performance.
-        private int maxSize = Integer.parseInt( ChaiSetting.CACHE_MAXIMUM_SIZE.getDefaultValue() );
-        private int maxAge = Integer.parseInt( ChaiSetting.CACHE_MAXIMUM_AGE.getDefaultValue() );
+        private final int maxAge;
+        private final int maxSize;
 
-        public static Object forObject( final Object memorizedObject, final int maxAge, final int maxSize )
-        {
-            if ( memorizedObject instanceof Memorizer )
-            {
-                LOGGER.warn( () -> "Attempt to re-memorized already wrapped memorized object" );
-                return memorizedObject;
-            }
-
-            final Object p = Proxy.newProxyInstance(
-                    memorizedObject.getClass().getClassLoader(),
-                    memorizedObject.getClass().getInterfaces(),
-                    new Memorizer( memorizedObject ) );
-
-            ( ( Memorizer ) p ).maxAge = maxAge >= 0 ? maxAge : 0;
-            ( ( Memorizer ) p ).maxSize = maxSize >= 0 ? maxSize : 0;
-
-            return p;
-        }
-
-        private Memorizer( final Object memorizedObject )
+        Memorizer( final Object memorizedObject, final int maxAge, final int maxSize )
         {
             this.memorizedObject = memorizedObject;
-            clearCache();
+            this.maxAge = Math.max( maxAge, 0 );
+            this.maxSize = Math.max( maxSize, 0 );
         }
 
         public void clearCache()
         {
             hardCache.clear();
+            weakCache.clear();
+            valueStack.clear();
         }
 
         @Override
         public Object invoke( final Object object, final Method method, final Object[] args )
                 throws Throwable
         {
-            if ( method.getReturnType().equals( Void.TYPE ) )
+            try
             {
-                // Don't cache void methods
-                return invoke( memorizedObject, method, args );
-            }
-            else
-            {
-                final List<Object> key = Arrays.asList( args );
+                if ( method.getReturnType().equals( Void.TYPE ) )
+                {
+                    // Don't cache void methods
+                    return method.invoke( memorizedObject, args );
+                }
 
+                final List<Object> key = args == null ? Collections.emptyList() : Arrays.asList( args );
                 Object value = this.getCachedValue( method, key );
 
                 // value is not in cache, so invoke method normally
                 if ( value == null )
                 {
-                    try
-                    {
-                        value = invoke( memorizedObject, method, args );
-                        addCachedValue( new ValueWrapper( method, key, value ) );
-                    }
-                    catch ( Exception e )
-                    {
-                        throw e.getCause();
-                    }
+                    value = method.invoke( memorizedObject, args );
+                    addCachedValue( new ValueWrapper( method, key, value ) );
                 }
 
                 return value;
+            }
+            catch ( InvocationTargetException e )
+            {
+                throw e.getTargetException();
             }
         }
 
