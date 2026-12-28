@@ -498,6 +498,8 @@ public final class BerEncoder extends Ber
             final byte[] newbuf = new byte[newsize];
             // Only copy bytes in the range [0, offset)
             System.arraycopy( buffer, 0, newbuf, 0, offset );
+            buffer = newbuf;
+            bufsize = newsize;
         }
     }
 }
