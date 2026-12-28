@@ -125,7 +125,7 @@ public final class ChaiCrFactory
             throws ChaiValidationException
     {
         final boolean caseInsensitive = challengeResponses != null
-                && challengeResponses.size() > 1
+                && !challengeResponses.isEmpty()
                 && challengeResponses.iterator().next().getAnswer().isCaseInsensitive();
 
         final ChaiConfiguration chaiConfiguration = ChaiConfiguration.builder()
