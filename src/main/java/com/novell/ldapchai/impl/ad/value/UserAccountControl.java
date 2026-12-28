@@ -25,7 +25,7 @@ public class UserAccountControl
 {
     public enum UACBit
     {
-        ACCOUNT_ACTIVE( 0x2 ),
+        ACCOUNT_DISABLED( 0x2 ),
         ACCOUNT_LOCKOUT( 0x10 ),
         PASSWORD_EXPIRED( 0x800000 ),
         PASSWORD_CANT_CHANGE( 0x40 ),
@@ -63,7 +63,8 @@ public class UserAccountControl
 
     public boolean isAccountActive()
     {
-        return isBit( UACBit.ACCOUNT_ACTIVE );
+        // the flag is ADS_UF_ACCOUNTDISABLE, which is set when the account is not active
+        return !isBit( UACBit.ACCOUNT_DISABLED );
     }
 
     public boolean isPasswordCantChange()
@@ -78,7 +79,7 @@ public class UserAccountControl
 
     public boolean isPasswordNeverExpires()
     {
-        return isBit( UACBit.PASSWORD_CANT_CHANGE );
+        return isBit( UACBit.DONT_EXPIRE_PASSWORD );
     }
 
     public boolean isBit( final UACBit uacBit )
