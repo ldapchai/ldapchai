@@ -24,6 +24,7 @@ import com.novell.ldapchai.ChaiGroup;
 import com.novell.ldapchai.ChaiPasswordPolicy;
 import com.novell.ldapchai.ChaiPasswordRule;
 import com.novell.ldapchai.ChaiUser;
+import com.novell.ldapchai.exception.ChaiError;
 import com.novell.ldapchai.exception.ChaiOperationException;
 import com.novell.ldapchai.exception.ChaiPasswordPolicyException;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
@@ -39,6 +40,10 @@ import java.util.Set;
 
 public class OpenLDAPUser extends AbstractChaiUser implements ChaiUser
 {
+    /**
+     * Sent by the server when the old password in a password modify request is not correct.
+     */
+    private static final String ERROR_OLD_PASSWORD = "unwilling to verify old password";
 
     public OpenLDAPUser( final String userDN, final ChaiProvider chaiProvider )
     {
@@ -119,12 +124,18 @@ public class OpenLDAPUser extends AbstractChaiUser implements ChaiUser
     public void changePassword( final String oldPassword, final String newPassword )
             throws ChaiUnavailableException, ChaiPasswordPolicyException, ChaiOperationException
     {
+        requireOldPassword( oldPassword );
+
         try
         {
-            getChaiProvider().extendedOperation( new OpenLDAPModifyPasswordRequest( this.getEntryDN(), newPassword, getChaiProvider().getChaiConfiguration() ) );
+            getChaiProvider().extendedOperation( new OpenLDAPModifyPasswordRequest( this.getEntryDN(), oldPassword, newPassword, getChaiProvider().getChaiConfiguration() ) );
         }
         catch ( NamingException | ChaiOperationException e )
         {
+            if ( e.getMessage() != null && e.getMessage().contains( ERROR_OLD_PASSWORD ) )
+            {
+                throw new ChaiPasswordPolicyException( e.getMessage(), ChaiError.PASSWORD_BADOLDPASSWORD );
+            }
             throw ChaiPasswordPolicyException.forErrorMessage( e.getMessage(), e );
         }
     }

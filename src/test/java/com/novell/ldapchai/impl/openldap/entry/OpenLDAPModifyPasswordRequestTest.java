@@ -83,6 +83,21 @@ class OpenLDAPModifyPasswordRequestTest
         Assertions.assertThrows( SizeLimitExceededException.class, () -> new OpenLDAPModifyPasswordRequest( "cn=user", "", CONFIG ) );
     }
 
+    @Test
+    void oldPasswordIncluded()
+            throws Exception
+    {
+        final byte[] encoded = new OpenLDAPModifyPasswordRequest( "cn=user", "old", "new", CONFIG ).getEncodedValue();
+        final ByteBuffer sequence = ByteBuffer.wrap( readElement( ByteBuffer.wrap( encoded ), 0x30 ) );
+        Assertions.assertEquals( "cn=user", new String( readElement( sequence, 0x80 ), StandardCharsets.UTF_8 ) );
+        Assertions.assertEquals( "old", new String( readElement( sequence, 0x81 ), StandardCharsets.UTF_8 ) );
+        Assertions.assertEquals( "new", new String( readElement( sequence, 0x82 ), StandardCharsets.UTF_8 ) );
+        Assertions.assertFalse( sequence.hasRemaining() );
+
+        Assertions.assertThrows( SizeLimitExceededException.class, () -> new OpenLDAPModifyPasswordRequest( "cn=user", "", "new", CONFIG ) );
+        Assertions.assertThrows( NullPointerException.class, () -> new OpenLDAPModifyPasswordRequest( "cn=user", null, "new", CONFIG ) );
+    }
+
     private static void assertDecodes( final String dn, final String password, final byte[] encoded )
     {
         final ByteBuffer outer = ByteBuffer.wrap( encoded );

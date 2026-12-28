@@ -23,15 +23,20 @@ import com.novell.ldapchai.ChaiConstant;
 import com.novell.ldapchai.ChaiGroup;
 import com.novell.ldapchai.ChaiPasswordPolicy;
 import com.novell.ldapchai.ChaiUser;
+import com.novell.ldapchai.exception.ChaiError;
 import com.novell.ldapchai.exception.ChaiErrors;
+import com.novell.ldapchai.exception.ChaiException;
 import com.novell.ldapchai.exception.ChaiOperationException;
 import com.novell.ldapchai.exception.ChaiPasswordPolicyException;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
+import com.novell.ldapchai.provider.ChaiConfiguration;
 import com.novell.ldapchai.provider.ChaiProvider;
+import com.novell.ldapchai.provider.ChaiSetting;
 
 import java.time.Instant;
 import java.util.Collections;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -189,6 +194,118 @@ public abstract class AbstractChaiUser extends AbstractChaiEntry implements Chai
         {
             throw ChaiPasswordPolicyException.forErrorMessage( e.getMessage(), e );
         }
+    }
+
+    /**
+     * Rejects a missing old password.  Many directories treat a login with an empty password as a successful anonymous login,
+     * so an empty value must never be sent to the directory for verification.
+     *
+     * @param oldPassword old password value
+     * @throws ChaiPasswordPolicyException if the value is null or empty
+     */
+    protected static void requireOldPassword( final String oldPassword )
+            throws ChaiPasswordPolicyException
+    {
+        if ( oldPassword == null || oldPassword.isEmpty() )
+        {
+            throw new ChaiPasswordPolicyException( "old password is required", ChaiError.PASSWORD_BADOLDPASSWORD );
+        }
+    }
+
+    /**
+     * Verifies the old password by logging in as this user on a separate connection, which is closed immediately.  For use with
+     * directories that can not verify the old password as part of the password change.
+     *
+     * @param oldPassword old password value
+     * @throws ChaiPasswordPolicyException if the old password is not correct
+     * @throws ChaiUnavailableException    if the login could not be attempted, or failed for some other reason
+     */
+    protected final void verifyOldPasswordByLogin( final String oldPassword )
+            throws ChaiPasswordPolicyException, ChaiUnavailableException
+    {
+        requireOldPassword( oldPassword );
+
+        final ChaiConfiguration chaiConfiguration = getChaiProvider().getChaiConfiguration();
+        ChaiUnavailableException connectError = null;
+
+        // fail-over is handled here because the fail-over provider can repeat a rejected login, which may lock the account.
+        for ( final String url : chaiConfiguration.bindURLsAsList() )
+        {
+            final ChaiConfiguration loginConfiguration = ChaiConfiguration.builder( chaiConfiguration )
+                    .setSetting( ChaiSetting.BIND_URLS, url )
+                    .setSetting( ChaiSetting.FAILOVER_ENABLE, Boolean.FALSE.toString() )
+                    .setSetting( ChaiSetting.BIND_DN, getEntryDN() )
+                    .setSetting( ChaiSetting.BIND_PASSWORD, oldPassword )
+                    .build();
+            try
+            {
+                getChaiProvider().getProviderFactory().newProvider( loginConfiguration ).close();
+                return;
+            }
+            catch ( ChaiUnavailableException e )
+            {
+                if ( isLdapResult( e, 49, "invalidCredentials" ) )
+                {
+                    throw new ChaiPasswordPolicyException( e.getMessage(), errorForRejectedLogin( e ) );
+                }
+                if ( !isCommunicationError( e ) )
+                {
+                    throw e;
+                }
+                connectError = e;
+            }
+        }
+
+        throw connectError == null
+                ? new ChaiUnavailableException( "no ldap url configured", ChaiError.COMMUNICATION )
+                : connectError;
+    }
+
+    private static boolean isCommunicationError( final ChaiException e )
+    {
+        // the provider factory wraps the original error, and does not always keep its error code
+        for ( Throwable t = e; t != null; t = t.getCause() )
+        {
+            if ( t instanceof ChaiException && ( ( ChaiException ) t ).getErrorCode() == ChaiError.COMMUNICATION )
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static ChaiError errorForRejectedLogin( final ChaiException e )
+    {
+        switch ( e.getErrorCode() )
+        {
+            case INTRUDER_LOCKOUT:
+            case PASSWORD_EXPIRED:
+            case NEW_PASSWORD_REQUIRED:
+                return e.getErrorCode();
+
+            default:
+                return ChaiError.PASSWORD_BADOLDPASSWORD;
+        }
+    }
+
+    /**
+     * Test for an ldap result code.  The provider implementations report either the numeric code or the name of the result.
+     *
+     * @param e          error to test
+     * @param resultCode ldap result code
+     * @param resultName ldap result name as given in RFC 4511
+     * @return true if the error has the ldap result code
+     */
+    protected static boolean isLdapResult( final ChaiException e, final int resultCode, final String resultName )
+    {
+        if ( e.getMessage() == null )
+        {
+            return false;
+        }
+        final String message = e.getMessage().replaceAll( "[ _]", "" ).toLowerCase( Locale.ENGLISH );
+        return message.contains( "errorcode" + resultCode + "-" )
+                || message.contains( "errorcode" + resultCode + "]" )
+                || message.contains( resultName.toLowerCase( Locale.ENGLISH ) );
     }
 
     @Override
