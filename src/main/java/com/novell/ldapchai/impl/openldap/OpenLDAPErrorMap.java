@@ -25,6 +25,8 @@ import com.novell.ldapchai.exception.ErrorMap;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Maps from OpenLDAP error codes to an appropriate exception, where possible.
@@ -37,6 +39,8 @@ import java.util.List;
 public class OpenLDAPErrorMap implements ErrorMap
 {
     private static final OpenLDAPErrorMap SINGLETON = new OpenLDAPErrorMap();
+
+    private static final Pattern ERROR_CODE_PATTERN = Pattern.compile( "error code (\\d+)" );
 
     private OpenLDAPErrorMap()
     {
@@ -74,11 +78,6 @@ public class OpenLDAPErrorMap implements ErrorMap
 
         for ( final OpenLDAPError error : OpenLDAPError.values() )
         {
-            if ( message.contains( error.getErrorCodeString() ) )
-            {
-                return error;
-            }
-
             for ( final String errorString : error.getErrorStrings() )
             {
                 if ( message.contains( errorString ) )
@@ -87,7 +86,20 @@ public class OpenLDAPErrorMap implements ErrorMap
                 }
             }
         }
-        
+
+        final Matcher matcher = ERROR_CODE_PATTERN.matcher( message );
+        if ( matcher.find() )
+        {
+            for ( final OpenLDAPError error : OpenLDAPError.values() )
+            {
+                // errors with message strings are special cases of a code, and have been checked already.
+                if ( error.getErrorStrings().isEmpty() && error.getErrorCodeString().equals( matcher.group( 1 ) ) )
+                {
+                    return error;
+                }
+            }
+        }
+
         return OpenLDAPError.OTHER;
     }
 
