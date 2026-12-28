@@ -620,31 +620,29 @@ abstract class AbstractProvider implements ChaiProvider, ChaiProviderImplementor
             return cachedDirectoryVendor;
         }
 
-        {
-            final DirectoryVendor centralCachedVendor = getProviderFactory().getCentralService().getVendorCache( this.chaiConfig );
-            if ( centralCachedVendor != null )
-            {
-                return centralCachedVendor;
-            }
-        }
-
+        // a configured vendor always applies, and is not shared with other providers through the central cache
         final Optional<DirectoryVendor> optionalDefaultVendor = getChaiConfiguration().getDefaultVendor();
         if ( optionalDefaultVendor.isPresent() )
         {
             cachedDirectoryVendor = optionalDefaultVendor.get();
+            return cachedDirectoryVendor;
         }
-        else
+
+        final DirectoryVendor centralCachedVendor = getProviderFactory().getCentralService().getVendorCache( this.chaiConfig );
+        if ( centralCachedVendor != null )
         {
-            try
-            {
-                final ChaiEntry rootDseEntry = ChaiUtility.getRootDSE( this );
-                cachedDirectoryVendor = ChaiUtility.determineDirectoryVendor( rootDseEntry );
-            }
-            catch ( ChaiOperationException e )
-            {
-                LOGGER.warn( () -> "error while attempting to determine directory vendor: " + e.getMessage(), e );
-                return DirectoryVendor.GENERIC;
-            }
+            return centralCachedVendor;
+        }
+
+        try
+        {
+            final ChaiEntry rootDseEntry = ChaiUtility.getRootDSE( this );
+            cachedDirectoryVendor = ChaiUtility.determineDirectoryVendor( rootDseEntry );
+        }
+        catch ( ChaiOperationException e )
+        {
+            LOGGER.warn( () -> "error while attempting to determine directory vendor: " + e.getMessage(), e );
+            return DirectoryVendor.GENERIC;
         }
 
         getProviderFactory().getCentralService().addVendorCache( this.chaiConfig, cachedDirectoryVendor );
