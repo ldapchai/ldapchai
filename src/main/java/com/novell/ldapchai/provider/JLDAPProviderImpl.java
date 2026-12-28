@@ -279,8 +279,7 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         activityPreCheck();
         getInputValidator().deleteStringAttributeValue( entryDN, attribute, value );
 
-        final LDAPAttribute ldapAttr = new LDAPAttribute( attribute, value );
-        final LDAPModification mod = new LDAPModification( LDAPModification.DELETE, ldapAttr );
+        final LDAPModification mod = makeDeleteModification( attribute, value );
 
         try
         {
@@ -290,6 +289,15 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         {
             throw ChaiOperationException.forErrorMessage( e.getLDAPErrorMessage(), e );
         }
+    }
+
+    static LDAPModification makeDeleteModification( final String attribute, final String value )
+    {
+        // without a value, all values of the attribute are removed
+        final LDAPAttribute ldapAttr = value == null
+                ? new LDAPAttribute( attribute )
+                : new LDAPAttribute( attribute, value );
+        return new LDAPModification( LDAPModification.DELETE, ldapAttr );
     }
 
     @Override
