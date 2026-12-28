@@ -168,6 +168,12 @@ public class FreeIPAPasswordPolicy extends FreeIPAEntry implements ChaiPasswordP
         final Map<String, String> ldapAttributeMap = new HashMap<>();
         ldapAttributeMap.putAll( readStringAttributes( PWD_POLICY_LDAP_ATTRIBUTES ) );
 
+        // These have no matching rule, but are needed to find out if a user is locked
+        for ( final PwdPolicyAttribute attribute : new PwdPolicyAttribute[] {PwdPolicyAttribute.MAX_FAILURE, PwdPolicyAttribute.LOCKOUT_DURATION} )
+        {
+            ruleMap.put( attribute.getKey(), ldapAttributeMap.getOrDefault( attribute.getLdapAttribute(), attribute.getDefaultValue() ) );
+        }
+
         // Set defaults for some rules to implicit values in FreeIPA
         ruleMap.put( ChaiPasswordRule.AllowNumeric.getKey(), "true" );
         ruleMap.put( ChaiPasswordRule.AllowSpecial.getKey(), "true" );
