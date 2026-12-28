@@ -251,7 +251,12 @@ class WatchdogProviderHolder
                     + "), closing questionable connection id="
                     + wrapperIdentifier;
 
-            disconnectRealProvider( msg );
+            // the server is not responding, so it can not be asked if the disconnect is allowed.
+            final InternalHolder localHolder = miniHolder;
+            if ( localHolder != null && localHolder.getAllowDisconnectSupplier().isAllowedWithoutRequest() )
+            {
+                closeRealProvider( localHolder, msg );
+            }
         }
 
     }
@@ -295,6 +300,11 @@ class WatchdogProviderHolder
             return;
         }
 
+        closeRealProvider( localHolder, debugMsg );
+    }
+
+    private void closeRealProvider( final InternalHolder localHolder, final Supplier<String> debugMsg )
+    {
         localHolder.getRealProvider().close();
         this.miniHolder = null;
 
@@ -338,8 +348,16 @@ class WatchdogProviderHolder
 
         class DetectAllowDisconnectSupplier implements BooleanSupplier
         {
-            private boolean supplied;
-            private boolean result;
+            private volatile boolean supplied;
+            private volatile boolean result = true;
+
+            /**
+             * Uses the result of an earlier check if there is one, and never sends a request to the server.
+             */
+            boolean isAllowedWithoutRequest()
+            {
+                return result;
+            }
 
             @Override
             public boolean getAsBoolean()
