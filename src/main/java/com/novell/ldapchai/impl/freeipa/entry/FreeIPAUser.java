@@ -185,15 +185,27 @@ class FreeIPAUser extends AbstractChaiUser implements ChaiUser
             final int loginFailedCount = readIntAttribute( ATTR_LOGIN_FAILED_COUNT );
             final int maxFailures = Integer.parseInt( pwdPolicy.getValue( ATTR_IPA_PWD_POLICY_MAX_FAILURE ) );
 
-            if ( loginFailedCount < maxFailures )
+            // zero means there is no limit
+            if ( maxFailures <= 0 || loginFailedCount < maxFailures )
             {
                 return false;
             }
 
             final Instant lastFailedAuth = readDateAttribute( ATTR_LAST_FAILED_AUTH_TIME );
-            final int lockoutDuration = Integer.parseInt( pwdPolicy.getValue( ATTR_IPA_PWD_POLICY_LOCKOUT_DURATION ) );
+            if ( lastFailedAuth == null )
+            {
+                return false;
+            }
 
-            if ( lastFailedAuth.plus( lockoutDuration, ChronoUnit.SECONDS ).isBefore( Instant.now() ) )
+            final Instant lastAdminUnlock = readDateAttribute( ATTR_LAST_ADMIN_UNLOCK_TIME );
+            if ( lastAdminUnlock != null && !lastFailedAuth.isAfter( lastAdminUnlock ) )
+            {
+                return false;
+            }
+
+            // zero means the user stays locked until an administrator unlocks it
+            final int lockoutDuration = Integer.parseInt( pwdPolicy.getValue( ATTR_IPA_PWD_POLICY_LOCKOUT_DURATION ) );
+            if ( lockoutDuration > 0 && lastFailedAuth.plus( lockoutDuration, ChronoUnit.SECONDS ).isBefore( Instant.now() ) )
             {
                 return false;
             }
