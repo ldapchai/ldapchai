@@ -133,7 +133,12 @@ public class OpenLDAPUser extends AbstractChaiUser implements ChaiUser
     public void unlockPassword()
             throws ChaiOperationException, ChaiUnavailableException
     {
-        this.deleteAttribute( ChaiConstant.ATTR_OPENLDAP_PASSWORD_ACCOUNT_LOCKED_TIME, null );
+        // removing an attribute that does not exist is an error
+        final String lockedTime = this.readStringAttribute( ChaiConstant.ATTR_OPENLDAP_PASSWORD_ACCOUNT_LOCKED_TIME );
+        if ( lockedTime != null )
+        {
+            this.deleteAttribute( ChaiConstant.ATTR_OPENLDAP_PASSWORD_ACCOUNT_LOCKED_TIME, null );
+        }
     }
 
     @Override

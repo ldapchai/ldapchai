@@ -134,7 +134,12 @@ public class LldapLdapUser extends AbstractChaiUser implements ChaiUser
     public void unlockPassword()
             throws ChaiOperationException, ChaiUnavailableException
     {
-        this.deleteAttribute( ChaiConstant.ATTR_OPENLDAP_PASSWORD_ACCOUNT_LOCKED_TIME, null );
+        // the server does not lock users, and rejects the removal of this attribute
+        final String lockedTime = this.readStringAttribute( ChaiConstant.ATTR_OPENLDAP_PASSWORD_ACCOUNT_LOCKED_TIME );
+        if ( lockedTime != null )
+        {
+            this.deleteAttribute( ChaiConstant.ATTR_OPENLDAP_PASSWORD_ACCOUNT_LOCKED_TIME, null );
+        }
     }
 
     @Override
