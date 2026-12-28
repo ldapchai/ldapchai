@@ -38,6 +38,11 @@ class DirectoryServer389User extends AbstractChaiUser implements ChaiUser
     public static final String ATTR_PASSWORD_RETRY_COUNT = "passwordRetryCount";
     public static final String ATTR_ACCOUNT_UNLOCK_TIME = "accountUnlockTime";
 
+    /**
+     * Unlock time (19700101000000Z) of users that stay locked until an administrator unlocks them.
+     */
+    private static final Instant LOCKED_UNTIL_RESET = Instant.EPOCH;
+
     DirectoryServer389User( final String userDN, final ChaiProvider chaiProvider )
     {
         super( userDN, chaiProvider );
@@ -113,7 +118,7 @@ class DirectoryServer389User extends AbstractChaiUser implements ChaiUser
             return false;
         }
 
-        return unlockDate.isAfter( Instant.now() );
+        return LOCKED_UNTIL_RESET.equals( unlockDate ) || unlockDate.isAfter( Instant.now() );
     }
 
     @Override
