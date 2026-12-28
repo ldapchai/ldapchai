@@ -117,7 +117,7 @@ public interface NspmPasswordPolicy extends Top, ChaiPasswordPolicy
                 TYPE.MAX,
                 ChaiConstant.ATTR_EDIR_PASSWORD_POLICY_MAX_REPEATED_CHARACTERS,
                 "0",
-                ChaiPasswordRule.MaximumNumeric ),
+                ChaiPasswordRule.MaximumRepeat ),
 
         /**
          * Maximum number of times a special (non alphanumeric) character may appear in the password.
