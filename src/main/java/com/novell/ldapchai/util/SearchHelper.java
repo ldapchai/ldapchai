@@ -513,11 +513,7 @@ public class SearchHelper implements Serializable
      */
     public void setFilterExists( final String attributeName )
     {
-        final StringBuilder sb = new StringBuilder();
-        sb.append( "(" );
-        sb.append( new FilterSequence( attributeName, "*", FilterSequence.MatchingRuleEnum.EQUALS ) );
-        sb.append( ")" );
-        this.filter = sb.toString();
+        this.filter = new FilterSequence( attributeName, "*", FilterSequence.MatchingRuleEnum.EQUALS ).toString();
     }
 
     /**
@@ -540,9 +536,7 @@ public class SearchHelper implements Serializable
 
         for ( final String name : attributeNames )
         {
-            sb.append( "(" );
             sb.append( new FilterSequence( name, "*", FilterSequence.MatchingRuleEnum.EQUALS ) );
-            sb.append( ")" );
         }
 
         sb.append( ")" );
