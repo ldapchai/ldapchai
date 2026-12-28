@@ -409,7 +409,9 @@ public class ChaiResponseSet extends AbstractResponseSet
             }
             catch ( IOException e )
             {
-                LOGGER.debug( () -> "error parsing stored response record: " + e.getMessage() );
+                final String errorMsg = "error parsing stored response record: " + e.getMessage();
+                LOGGER.debug( () -> errorMsg );
+                throw new ChaiOperationException( errorMsg, ChaiError.UNKNOWN, e );
             }
 
             Locale challengeLocale = Locale.getDefault();
