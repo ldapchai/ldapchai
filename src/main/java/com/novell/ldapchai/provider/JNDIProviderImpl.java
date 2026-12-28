@@ -72,6 +72,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.WeakHashMap;
 
 /**
  * <p>Default {@code ChaiProvider} implementation; wraps the standard JNDI ldap API.</p>
@@ -104,6 +105,12 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
 
     private Boolean cachedPagingEnableSupport = null;
     private LdapContext jndiConnection;
+
+    /**
+     * Contexts created from {@link #jndiConnection}. The connection to the server stays open until all of them are closed.
+     */
+    private final Set<LdapContext> openContexts = Collections.synchronizedSet( Collections.newSetFromMap( new WeakHashMap<>() ) );
+
     private SocketFactory socketFactory;
 
     private static LdapContext generateNewJndiContext( final Hashtable<String, Object> environment )
@@ -231,6 +238,29 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
             finally
             {
                 jndiConnection = null;
+            }
+        }
+        closeOpenContexts();
+    }
+
+    private void closeOpenContexts()
+    {
+        final List<LdapContext> contexts;
+        synchronized ( openContexts )
+        {
+            contexts = new ArrayList<>( openContexts );
+            openContexts.clear();
+        }
+
+        for ( final LdapContext ldapContext : contexts )
+        {
+            try
+            {
+                ldapContext.close();
+            }
+            catch ( Exception e )
+            {
+                LOGGER.trace( () -> "unexpected error during jndi context close " + e.getMessage() );
             }
         }
     }
@@ -473,7 +503,7 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
 
         try
         {
-            final LdapContext ldapConnection = ( LdapContext ) getLdapConnection().lookup( "" );
+            final LdapContext ldapConnection = getLdapConnection();
 
             // inform jndi the attribute is binary.
             ldapConnection.addToEnvironment( jndiBinarySetting, attributeName );
@@ -1415,7 +1445,9 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
             {
                 ThreadLocalSocketFactory.set( socketFactory );
             }
-            return jndiConnection.newInstance( null );
+            final LdapContext ldapContext = jndiConnection.newInstance( null );
+            openContexts.add( ldapContext );
+            return ldapContext;
         }
         catch ( NamingException e )
         {
