@@ -49,7 +49,11 @@ public class LldapVendorFactory implements VendorFactory
 
 
     private static final TimeFormatConverter TIME_FORMAT_CONVERTER
-            = TimeFormatConverterFactory.custom( DATE_TIME_FORMATTER, DATE_TIME_FORMATTER );
+            = TimeFormatConverterFactory.custom( DateTimeFormatter.ISO_OFFSET_DATE_TIME, DATE_TIME_FORMATTER );
+
+    // used by LLDAP 0.6.3 and later
+    private static final TimeFormatConverter GENERALIZED_TIME_CONVERTER
+            = TimeFormatConverterFactory.simplePatternFormatConverter( "yyyyMMddHHmmss'Z'" );
 
     @Override
     public ChaiUser newChaiUser( final String entryDN, final ChaiProvider provider )
@@ -108,7 +112,8 @@ public class LldapVendorFactory implements VendorFactory
     @Override
     public Instant stringToInstant( final String input )
     {
-        return TIME_FORMAT_CONVERTER.parseStringToInstant( input ).orElse( null );
+        final TimeFormatConverter converter = input.indexOf( 'T' ) < 0 ? GENERALIZED_TIME_CONVERTER : TIME_FORMAT_CONVERTER;
+        return converter.parseStringToInstant( input ).orElse( null );
     }
 
     @Override
