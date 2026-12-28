@@ -20,6 +20,7 @@
 package com.novell.ldapchai.provider;
 
 import com.google.gson.GsonBuilder;
+import com.novell.ldapchai.ChaiEntryFactory;
 import com.novell.ldapchai.util.internal.ChaiLogger;
 
 import java.lang.reflect.InvocationTargetException;
@@ -88,6 +89,12 @@ class WireTraceWrapper extends AbstractWrapper
             final Object[] args )
             throws Throwable
     {
+        if ( "getEntryFactory".equals( method.getName() ) )
+        {
+            // entries must use this wrapper, not the provider it wraps
+            return ChaiEntryFactory.newChaiFactory( ( ChaiProvider ) proxy );
+        }
+
         final boolean isLdap = method.getAnnotation( ChaiProviderImplementor.LdapOperation.class ) != null;
 
         try

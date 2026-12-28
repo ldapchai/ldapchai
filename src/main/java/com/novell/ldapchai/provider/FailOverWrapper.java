@@ -19,6 +19,7 @@
 
 package com.novell.ldapchai.provider;
 
+import com.novell.ldapchai.ChaiEntryFactory;
 import com.novell.ldapchai.exception.ChaiError;
 import com.novell.ldapchai.exception.ChaiException;
 import com.novell.ldapchai.exception.ChaiOperationException;
@@ -101,6 +102,12 @@ class FailOverWrapper implements InvocationHandler
     public Object invoke( final Object proxy, final Method method, final Object[] args )
             throws Throwable
     {
+        if ( "getEntryFactory".equals( method.getName() ) )
+        {
+            // entries must use this wrapper, not the provider it wraps
+            return ChaiEntryFactory.newChaiFactory( ( ChaiProvider ) proxy );
+        }
+
         if ( "close".equals( method.getName() ) )
         {
             closeThis();

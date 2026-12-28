@@ -19,6 +19,7 @@
 
 package com.novell.ldapchai.provider;
 
+import com.novell.ldapchai.ChaiEntryFactory;
 import com.novell.ldapchai.exception.ChaiError;
 import com.novell.ldapchai.exception.ChaiOperationException;
 import com.novell.ldapchai.util.internal.ChaiLogger;
@@ -68,6 +69,12 @@ class ReadOnlyWrapper implements InvocationHandler
     public Object invoke( final Object proxy, final Method method, final Object[] args )
             throws Throwable
     {
+        if ( "getEntryFactory".equals( method.getName() ) )
+        {
+            // entries must use this wrapper, not the provider it wraps
+            return ChaiEntryFactory.newChaiFactory( ( ChaiProvider ) proxy );
+        }
+
         final boolean isModify = method.getAnnotation( ChaiProviderImplementor.ModifyOperation.class ) != null;
 
         if ( isModify )
