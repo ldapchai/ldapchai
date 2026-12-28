@@ -537,9 +537,9 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
         getInputValidator().readStringAttribute( entryDN, attribute );
 
         final List<Value> values = readMultiAttribute( entryDN, attribute );
-        if ( values == null )
+        if ( values == null || values.isEmpty() )
         {
-            return Collections.emptySet();
+            return RangedAttributeReader.readAllValues( attribute, requestName -> readStringValues( entryDN, requestName ) );
         }
         final Set<String> returnSet = new LinkedHashSet<>();
         for ( final Value value : values )
@@ -547,6 +547,33 @@ public class ApacheLdapProviderImpl extends AbstractProvider implements ChaiProv
             returnSet.add( value.getString() );
         }
         return Collections.unmodifiableSet( returnSet );
+    }
+
+    private Map<String, Set<String>> readStringValues( final String entryDN, final String attribute )
+            throws ChaiOperationException
+    {
+        try
+        {
+            final Map<String, Set<String>> results = new LinkedHashMap<>();
+            final Entry entry = connection.lookup( entryDN, attribute );
+            if ( entry != null )
+            {
+                for ( final Attribute loopAttribute : entry )
+                {
+                    final Set<String> values = new LinkedHashSet<>();
+                    for ( final Value value : loopAttribute )
+                    {
+                        values.add( value.getString() );
+                    }
+                    results.put( loopAttribute.getUpId(), values );
+                }
+            }
+            return results;
+        }
+        catch ( LdapException e )
+        {
+            throw ChaiOperationException.forErrorMessage( e.getMessage(), e );
+        }
     }
 
     private List<Value> readMultiAttribute( final String entryDN, final String attribute )

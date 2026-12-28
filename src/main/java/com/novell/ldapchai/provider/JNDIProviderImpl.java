@@ -535,30 +535,37 @@ public class JNDIProviderImpl extends AbstractProvider implements ChaiProviderIm
         activityPreCheck();
         getInputValidator().readMultiStringAttribute( entryDN, attributeName );
 
-        final Set<String> attributeValues = new HashSet<>();
+        return RangedAttributeReader.readAllValues( attributeName, requestName -> readStringValues( entryDN, requestName ) );
+    }
+
+    private Map<String, Set<String>> readStringValues( final String entryDN, final String attributeName )
+            throws ChaiUnavailableException, ChaiOperationException
+    {
+        final Map<String, Set<String>> results = new LinkedHashMap<>();
         NamingEnumeration<?> namingEnum = null;
 
         try
         {
-            // Get only the Attribute that is passed in.
-            final String[] attributesArray = {attributeName};
-
-            // Get the Enumeration of attribute values.
             final LdapContext ldapConnection = getLdapConnection();
-
-            namingEnum = ldapConnection.getAttributes( addJndiEscape( entryDN ), attributesArray ).get( attributeName ).getAll();
-            while ( namingEnum.hasMore() )
+            final NamingEnumeration<? extends Attribute> attributes = ldapConnection
+                    .getAttributes( addJndiEscape( entryDN ), new String[] {attributeName} )
+                    .getAll();
+            while ( attributes.hasMore() )
             {
-                attributeValues.add( namingEnum.next().toString() );
+                final Attribute attribute = attributes.next();
+                final Set<String> values = new HashSet<>();
+                namingEnum = attribute.getAll();
+                while ( namingEnum.hasMore() )
+                {
+                    final Object value = namingEnum.next();
+                    if ( value != null )
+                    {
+                        values.add( value.toString() );
+                    }
+                }
+                results.put( attribute.getID(), values );
             }
-
-            // Return the list as an array.
-            return attributeValues;
-        }
-        catch ( NullPointerException e )
-        {
-            // to be consistent with nps impl.
-            return Collections.emptySet();
+            return results;
         }
         catch ( NamingException e )
         {

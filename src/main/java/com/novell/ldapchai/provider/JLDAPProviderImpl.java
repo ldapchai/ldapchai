@@ -359,18 +359,22 @@ public class JLDAPProviderImpl extends AbstractProvider implements ChaiProviderI
         activityPreCheck();
         getInputValidator().readMultiStringAttribute( entryDN, attribute );
 
+        return RangedAttributeReader.readAllValues( attribute, requestName -> readStringValues( entryDN, requestName ) );
+    }
+
+    private Map<String, Set<String>> readStringValues( final String entryDN, final String attribute )
+            throws ChaiOperationException
+    {
         try
         {
             final LDAPEntry entry = ldapConnection.read( entryDN, new String[] {attribute} );
-            final LDAPAttribute ldapAttribute = entry.getAttribute( attribute );
-            if ( ldapAttribute == null )
+            final Map<String, Set<String>> results = new LinkedHashMap<>();
+            for ( final Object loopAttribute : entry.getAttributeSet() )
             {
-                return Collections.emptySet();
+                final LDAPAttribute ldapAttribute = ( LDAPAttribute ) loopAttribute;
+                results.put( ldapAttribute.getName(), new HashSet<>( Arrays.asList( ldapAttribute.getStringValueArray() ) ) );
             }
-            else
-            {
-                return new HashSet<>( Arrays.asList( ldapAttribute.getStringValueArray() ) );
-            }
+            return results;
         }
         catch ( LDAPException e )
         {
