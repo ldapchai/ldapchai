@@ -149,7 +149,7 @@ public class OpenLDAPUser extends AbstractChaiUser implements ChaiUser
 
         {
             final String value = returnValues.get( ChaiConstant.ATTR_OPENLDAP_PASSWORD_ACCOUNT_LOCKED_TIME );
-            if ( value != null && !value.isEmpty() )
+            if ( value != null && !value.isEmpty() && isLockoutActive( value ) )
             {
                 return true;
             }
@@ -169,6 +169,44 @@ public class OpenLDAPUser extends AbstractChaiUser implements ChaiUser
         }
 
         return false;
+    }
+
+    /**
+     * The server does not remove the lock time when the lockout duration has passed, so it has to be compared with the policy.
+     * The user is considered to be locked if the lockout duration is not known.
+     */
+    private boolean isLockoutActive( final String accountLockedTime )
+            throws ChaiUnavailableException
+    {
+        final Instant lockedTime = this.getChaiProvider().getDirectoryVendor().getVendorFactory().stringToInstant( accountLockedTime );
+        if ( lockedTime == null || lockedTime.isBefore( Instant.EPOCH ) )
+        {
+            // year 0 is used for users that are locked by an administrator
+            return true;
+        }
+
+        final long lockoutDuration = readLockoutDurationSeconds();
+        return lockoutDuration <= 0 || Instant.now().isBefore( lockedTime.plusSeconds( lockoutDuration ) );
+    }
+
+    private long readLockoutDurationSeconds()
+            throws ChaiUnavailableException
+    {
+        try
+        {
+            final ChaiPasswordPolicy passwordPolicy = this.getPasswordPolicy();
+            if ( passwordPolicy != null )
+            {
+                final String value = passwordPolicy.getPolicyEntry().readStringAttribute( ChaiConstant.ATTR_OPENLDAP_PASSWORD_POLICY_LOCKOUT_DURATION );
+                return value == null || value.isEmpty() ? 0 : Long.parseLong( value );
+            }
+        }
+        catch ( ChaiOperationException | NumberFormatException e )
+        {
+            // the duration is not known
+            return 0;
+        }
+        return 0;
     }
 
     @Override
