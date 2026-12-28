@@ -30,7 +30,8 @@ public class EdirErrorMapTest
     @CsvSource( {
             "nmas error -216, PASSWORD_TOO_SHORT",
             "nmas error -215, PASSWORD_PREVIOUSLYUSED",
-            "NDS error: login disabled (-254), ACCOUNT_DISABLED",
+            "NDS error: bindery locked (-254), UNKNOWN",
+            "NDS error: log account expired (-220), ACCOUNT_EXPIRED",
             "nmas error -16000, PASSWORD_TOO_LONG",
             "nmas error -16099, UNKNOWN",
             "NDS error: unlisted (-6030), UNKNOWN",

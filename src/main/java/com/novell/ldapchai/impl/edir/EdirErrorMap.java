@@ -248,7 +248,8 @@ public class EdirErrorMap implements ErrorMap
         BINDERY_LOCKED( -254, ChaiError.UNKNOWN ),
         DIR_LOCKED( -254, ChaiError.UNKNOWN ),
         DSERR_TIMEOUT( -254, ChaiError.UNKNOWN ),
-        LOGIN_DISABLED( -254, ChaiError.ACCOUNT_DISABLED, Flag.Authentication ),
+        // not mapped, because eDirectory uses -254 for a locked bindery or a timeout, and -220 for a disabled login
+        LOGIN_DISABLED( -254, ChaiError.UNKNOWN ),
         SPOOL_DELETE( -254, ChaiError.UNKNOWN ),
         TRUSTEE_NOT_FOUND( -254, ChaiError.UNKNOWN ),
         BAD_PARAMETER( -255, ChaiError.UNKNOWN ),
