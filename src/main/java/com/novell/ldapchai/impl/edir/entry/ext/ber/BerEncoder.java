@@ -257,7 +257,7 @@ public final class BerEncoder extends Ber
         int intsize = 4;
         int returnI = i;
 
-        while ( ( ( ( i & mask ) == 0 ) || ( ( i & mask ) == mask ) ) && ( intsize > 1 ) )
+        while ( ( ( ( returnI & mask ) == 0 ) || ( ( returnI & mask ) == mask ) ) && ( intsize > 1 ) )
         {
             intsize--;
             returnI <<= 8;

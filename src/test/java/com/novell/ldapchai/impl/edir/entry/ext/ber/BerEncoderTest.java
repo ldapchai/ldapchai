@@ -21,6 +21,7 @@ package com.novell.ldapchai.impl.edir.entry.ext.ber;
 
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.Arrays;
@@ -48,5 +49,37 @@ class BerEncoderTest
         Assertions.assertEquals( 42, decoder.parseInt() );
         Assertions.assertArrayEquals( value, decoder.parseOctetString( Ber.ASN_OCTET_STR, null ) );
         Assertions.assertEquals( 0, decoder.bytesLeft() );
+    }
+
+    @ParameterizedTest
+    @CsvSource( {
+            "0, 020100",
+            "127, 02017F",
+            "128, 02020080",
+            "284, 0202011C",
+            "32768, 0203008000",
+            "8388608, 020400800000",
+            "2147483647, 02047FFFFFFF",
+            "-1, 0201FF",
+            "-129, 0202FF7F",
+            "-2147483648, 020480000000",
+    } )
+    void encodeInt( final int value, final String expected )
+            throws Exception
+    {
+        final BerEncoder encoder = new BerEncoder();
+        encoder.encodeInt( value );
+
+        final byte[] encoded = encoder.getTrimmedBuf();
+        final StringBuilder hex = new StringBuilder();
+        for ( final byte loopByte : encoded )
+        {
+            hex.append( String.format( "%02X", loopByte ) );
+        }
+        Assertions.assertEquals( expected, hex.toString() );
+        if ( value >= 0 )
+        {
+            Assertions.assertEquals( value, new BerDecoder( encoded, 0, encoded.length ).parseInt() );
+        }
     }
 }
