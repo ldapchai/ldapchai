@@ -19,6 +19,7 @@
 
 package com.novell.ldapchai.provider;
 
+import com.novell.ldapchai.ChaiEntryFactory;
 import com.novell.ldapchai.exception.ChaiUnavailableException;
 import com.novell.ldapchai.util.internal.ChaiLogger;
 
@@ -85,6 +86,12 @@ class StatisticsWrapper implements InvocationHandler
     public Object invoke( final Object proxy, final Method method, final Object[] args )
             throws Throwable
     {
+        if ( "getEntryFactory".equals( method.getName() ) )
+        {
+            // entries must use this wrapper, not the provider it wraps
+            return ChaiEntryFactory.newChaiFactory( ( ChaiProvider ) proxy );
+        }
+
         final boolean isLdap = method.getAnnotation( ChaiProviderImplementor.LdapOperation.class ) != null;
 
         if ( method.getName().equals( "getProviderStatistics" ) )

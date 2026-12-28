@@ -19,6 +19,7 @@
 
 package com.novell.ldapchai.provider;
 
+import com.novell.ldapchai.ChaiEntryFactory;
 import com.novell.ldapchai.util.internal.ChaiLogger;
 
 import java.lang.ref.WeakReference;
@@ -83,6 +84,12 @@ class CachingWrapper extends AbstractWrapper
             final Object[] args )
             throws Throwable
     {
+        if ( "getEntryFactory".equals( m.getName() ) )
+        {
+            // entries must use this wrapper, not the provider it wraps
+            return ChaiEntryFactory.newChaiFactory( ( ChaiProvider ) proxy );
+        }
+
         if ( m.getAnnotation( ChaiProviderImplementor.ModifyOperation.class ) != null )
         {
             clearCache();
