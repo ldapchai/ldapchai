@@ -348,19 +348,27 @@ public abstract class AbstractChaiEntry implements ChaiEntry
             final int sepPos = strValue.indexOf( '#' );
             final int typeInt = Integer.parseInt( strValue.substring( 0, sepPos ) );
             final NetworkAddressType type = NetworkAddressType.forIdentifier( typeInt );
+            if ( type == null )
+            {
+                throw new IllegalStateException( "unable to parse non-ipv4 address" );
+            }
+
             switch ( type )
             {
                 case IPv4:
-                    final StringBuilder sb = new StringBuilder();
+                    // the address follows the separator and a two byte port
+                    final int addressPos = sepPos + 3;
+                    if ( value.length < addressPos + 4 )
+                    {
+                        LOGGER.error( () -> "error while parsing network address '" + strValue + "', value is too short" );
+                        break;
+                    }
+
                     try
                     {
-                        sb.append( 256 + value[sepPos + 3] % 256 ).append( "." );
-                        sb.append( 256 + value[sepPos + 4] % 256 ).append( "." );
-                        sb.append( 256 + value[sepPos + 5] % 256 ).append( "." );
-                        sb.append( 256 + value[sepPos + 6] % 256 );
-                        returnValues.add( InetAddress.getByName( sb.toString() ) );
+                        returnValues.add( InetAddress.getByAddress( Arrays.copyOfRange( value, addressPos, addressPos + 4 ) ) );
                     }
-                    catch ( UnknownHostException | ArrayIndexOutOfBoundsException e )
+                    catch ( UnknownHostException e )
                     {
                         LOGGER.error( () -> "error while parsing network address '" + strValue + "' " + e.getMessage() );
                     }
