@@ -58,19 +58,19 @@ public abstract class AbstractChaiUser extends AbstractChaiEntry implements Chai
     public final ChaiUser getAssistant()
             throws ChaiOperationException, ChaiUnavailableException
     {
-        final String mgrDN = this.readStringAttribute( ATTR_MANAGER );
-        if ( mgrDN == null )
+        final String assistantDN = this.readStringAttribute( ATTR_ASSISTANT );
+        if ( assistantDN == null )
         {
             return null;
         }
-        return getChaiProvider().getEntryFactory().newChaiUser( mgrDN );
+        return getChaiProvider().getEntryFactory().newChaiUser( assistantDN );
     }
 
     @Override
     public final Set<ChaiUser> getDirectReports()
             throws ChaiOperationException, ChaiUnavailableException
     {
-        final Set<String> reportDNs = this.readMultiStringAttribute( ATTR_MANAGER );
+        final Set<String> reportDNs = this.readMultiStringAttribute( ATTR_DIRECT_REPORTS );
         final Set<ChaiUser> reports = new LinkedHashSet<>( reportDNs.size() );
         for ( final String reporteeDN : reportDNs )
         {
